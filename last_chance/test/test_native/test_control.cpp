@@ -80,6 +80,26 @@ void test_deadzone_comp(void) {
   TEST_ASSERT_EQUAL_INT(-7, compensateDeadzone(-3, 4));
 }
 
+void test_gain_scale_follows_speed(void) {
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, speedGainScale(50, 50, 0.5f, 1.5f));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.625f, speedGainScale(80, 50, 0.5f, 1.5f));
+}
+
+void test_roll_steer_follows_roll_inside_limits() {
+  TEST_ASSERT_EQUAL_INT(0, steerFromRoll(1.5f, 1.0f, 2.0f, 18));
+  TEST_ASSERT_EQUAL_INT(0, steerFromRoll(-2.0f, 1.0f, 2.0f, 18));
+  TEST_ASSERT_EQUAL_INT(12, steerFromRoll(12.0f, 1.0f, 2.0f, 18));
+  TEST_ASSERT_EQUAL_INT(-12, steerFromRoll(-12.0f, 1.0f, 2.0f, 18));
+  TEST_ASSERT_EQUAL_INT(18, steerFromRoll(30.0f, 1.0f, 2.0f, 18));
+  TEST_ASSERT_EQUAL_INT(-18, steerFromRoll(-30.0f, 1.0f, 2.0f, 18));
+}
+
+void test_gain_scale_limits(void) {
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, speedGainScale(200, 50, 0.5f, 1.5f));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.5f, speedGainScale(20, 50, 0.5f, 1.5f));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, speedGainScale(0, 50, 0.5f, 1.5f));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_pd_equals_p_when_no_rate);
@@ -96,5 +116,8 @@ int main(int, char **) {
   RUN_TEST(test_slew_reaches_close_target);
   RUN_TEST(test_slew_min_one_step);
   RUN_TEST(test_deadzone_comp);
+  RUN_TEST(test_gain_scale_follows_speed);
+  RUN_TEST(test_gain_scale_limits);
+  RUN_TEST(test_roll_steer_follows_roll_inside_limits);
   return UNITY_END();
 }

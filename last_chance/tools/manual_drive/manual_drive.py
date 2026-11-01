@@ -2,6 +2,7 @@
 
 Run from the last_chance folder (see docs/manual-drive.md):
   .venv\\Scripts\\python.exe -u tools\\manual_drive\\manual_drive.py record --port COM7
+  .venv\\Scripts\\python.exe -u tools\\manual_drive\\manual_drive.py auto --port COM7
   .venv\\Scripts\\python.exe tools\\manual_drive\\manual_drive.py summarize manual_sessions\\<session> ...
 """
 import argparse
@@ -10,15 +11,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_ROOT = "manual_sessions"
+AUTO_ROOT = "auto_sessions"
 
 
-def record(args):
+def run_session(args, make_recorder, expected, help_text, prompt):
     import serial
     from keyboard import read_keys
     from link import Link, fields_warning
-    from recorder import Recorder
     from session import Session, new_session_dir, utc_now
-    from teleop import HELP
 
     session = Session(new_session_dir(args.root))
     print(f"Session: {session.path}")
@@ -33,15 +33,30 @@ def record(args):
             session.open_samples(fields)
             for line in boot:
                 print("robot:", line)
-            warning = fields_warning(fields)
+            warning = fields_warning(fields, expected)
             if warning:
                 print("WARNING:", warning)
-            print(HELP)
-            print("\nRun 1. Press 1 when the robot is in segment 1.")
-            Recorder(link, session, fields, read_keys).loop()
+            print(help_text)
+            print("\n" + prompt)
+            make_recorder(link, session, fields, read_keys).loop()
     finally:
         session.close()
     print(f"Saved: {session.path}")
+
+
+def record(args):
+    from protocol import EXPECTED_FIELDS
+    from recorder import Recorder
+    from teleop import HELP
+    run_session(args, Recorder, EXPECTED_FIELDS, HELP,
+                "Run 1. Press 1 when the robot is in segment 1.")
+
+
+def auto(args):
+    from auto_drive import HELP, AutoRecorder
+    from protocol import AUTO_FIELDS
+    run_session(args, AutoRecorder, AUTO_FIELDS, HELP,
+                "Press 1, 2 or 3 to start that stage. Space stops.")
 
 
 def output_dir(args):
@@ -74,11 +89,14 @@ def parser():
     p = argparse.ArgumentParser(description="Manual drive logger")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("ports", help="List serial ports").set_defaults(func=ports)
-    rec = sub.add_parser("record", help="Drive with the keyboard and record")
-    rec.add_argument("--port", required=True, help="Mega serial port, e.g. COM7")
-    rec.add_argument("--note", default="", help="Free text saved with the session (track layout etc.)")
-    rec.add_argument("--root", default=DEFAULT_ROOT, help="Folder for new sessions")
-    rec.set_defaults(func=record)
+    for name, func, root, text in (
+            ("record", record, DEFAULT_ROOT, "Drive with the keyboard and record"),
+            ("auto", auto, AUTO_ROOT, "Run stages with keyboard overrides and record")):
+        rec = sub.add_parser(name, help=text)
+        rec.add_argument("--port", required=True, help="Mega serial port, e.g. COM7")
+        rec.add_argument("--note", default="", help="Free text saved with the session (track layout etc.)")
+        rec.add_argument("--root", default=root, help="Folder for new sessions")
+        rec.set_defaults(func=func)
     for name, func, text in (("summarize", summarize, "Per-segment expected values (CSV)"),
                              ("plot", plot, "One PNG per run")):
         cmd = sub.add_parser(name, help=text)

@@ -3,6 +3,7 @@
 #include "Log.h"
 #include "MotionCapsule.h"
 #include "SensorsCapsule.h"
+#include "WadiStage.h"
 #include <Control.h>
 
 namespace {
@@ -20,6 +21,10 @@ TurnDirection entryFirstTurn = TurnDirection::Left;
 TurnDirection entryCorrectionTurn = TurnDirection::Left;
 bool entryMatchInitialized = false;
 float entryPreviousMatchErrorCm = 0.0f;
+unsigned long funnelExitStartMs = 0;
+bool funnelExitPending = false;
+
+void resetWallStage();
 
 const __FlashStringHelper *entryModeName(EntryMode mode) {
   switch (mode) {
@@ -74,6 +79,22 @@ bool startEntryTurn(TurnDirection direction, float degrees, EntryMode next) {
   entryMode = next;
   Serial.print(F("ENTRY state=")); Serial.println(entryModeName(next));
   return true;
+}
+
+// The left wall ends at the funnel exit while the right wall continues.
+bool funnelExitConfirmed(const SensorData &d) {
+  if (d.leftWallValid || !d.rightWallValid) { funnelExitPending = false; return false; }
+  if (!funnelExitPending) { funnelExitPending = true; funnelExitStartMs = millis(); }
+  return millis() - funnelExitStartMs >= FUNNEL_EXIT_CONFIRM_MS;
+}
+
+void handOffToWallFollow() {
+  logEntryDecision(F("STOP; left wall gone; hand off to STAGE 3"));
+  stopMotion();
+  setStageSensorLogging(false);
+  current = STAGE_WALL;
+  resetWallStage();
+  Serial.println(F("STAGE 2 complete -> STAGE 3: right-wall follow."));
 }
 
 void runEntryStages(const SensorData &d) {
@@ -171,6 +192,7 @@ void runEntryStages(const SensorData &d) {
   }
 
   if (entryMode == EntryMode::CenterDrive) {
+    if (funnelExitConfirmed(d)) { handOffToWallFollow(); return; }
     if (!d.frontValid || !d.leftWallValid || !d.rightWallValid) {
       logEntryDecision(F("STOP; invalid front or side reading"));
       stopMotion();
@@ -235,11 +257,15 @@ float wallDErrFilt = 0.0f; // low-passed dError, mm/s
 int lastSteerCmd = 0;
 unsigned long lastSteerMs = 0;
 
-// Stage 3 wall-lost / outside-corner state.
-enum class WallMode : uint8_t { Follow, Search, Done };
+// Stage 3 wall-end / outside-corner state.
+enum class WallMode : uint8_t { Follow, Corner, Done };
 WallMode wallMode = WallMode::Follow;
-uint8_t wallGoneCount = 0;
-unsigned long wallSearchStartMs = 0;
+uint8_t wallFarCount = 0;
+unsigned long wallLastValidMs = 0;
+unsigned long wallFarSinceMs = 0;
+unsigned long cornerStartMs = 0;
+float cornerMinCm = 0.0f; // closest right reading since the new wall appeared
+int cornerPivotCmd = 0;   // steer of the pivot in progress, 0 = none
 bool cornerActive = false; // inside-corner anticipation currently steering
 
 void resetWallFollowState() {
@@ -252,75 +278,127 @@ void resetWallStage() {
   lastSteerCmd = 0;
   lastSteerMs = millis();
   wallMode = WallMode::Follow;
-  wallGoneCount = 0;
+  wallFarCount = 0;
+  wallLastValidMs = millis();
+  wallFarSinceMs = millis();
   cornerActive = false;
+  resetWadiTilt();
 }
 
-// Wall counts as present only if the laser is valid and within the "gone"
-// threshold; a far reading means the beam has passed the end of the wall.
-bool wallPresent(const SensorData &d) {
-  return d.rightWallValid && d.rightWallCm * 10.0f <= (float)LASER_WALL_GONE_THRESHOLD_MM;
+// The raw reading reacts at once; the filtered one lags by several samples.
+// A no-target code is a glancing beam, not a far wall.
+bool rightReadsFar(const SensorData &d) {
+  return d.rightRawMm >= WALL_END_RAW_MM && d.rightRawMm < LASER_NO_TARGET_MM;
 }
 
-// Returns true if the caller should skip PD following this loop (searching/done).
-bool handleWallLost(const SensorData &d) {
-  const bool present = wallPresent(d);
-  const unsigned long now = millis();
+// Leaving an inside corner the left yaw sweeps the side laser out for up to a
+// second. Turning right there aims the robot at the next wall, so a far reading
+// during a left turn must last before it counts.
+bool wallEnded(const SensorData &d, unsigned long now) {
+  if (d.rightWallValid) wallLastValidMs = now;
+  const bool far = rightReadsFar(d);
+  if (!far) wallFarSinceMs = now;
+  wallFarCount = far && wallFarCount < 255 ? wallFarCount + 1 : 0;
+  const bool confirmed = lastSteerCmd > 0
+      ? now - wallFarSinceMs >= WALL_END_LEFT_HOLD_MS
+      : wallFarCount >= WALL_LOST_CONFIRM_COUNT;
+  return confirmed || now - wallLastValidMs >= WALL_INVALID_HOLD_MS;
+}
 
-  if (wallMode == WallMode::Done) { stopMotion(); return true; }
-
-  if (wallMode == WallMode::Search) {
-    // Hysteresis: reacquire only clearly inside the gone threshold, so a wall
-    // hovering at the threshold does not flip lost/found every loop.
-    if (d.rightWallValid && d.rightWallCm * 10.0f <= (float)WALL_REACQUIRE_MM) {
-      wallMode = WallMode::Follow;
-      wallGoneCount = 0;
-      resetWallFollowState(); // no derivative kick on reacquire
-      Serial.print(F("WALL3 wall reacquired at ")); Serial.print(d.rightWallCm, 1);
-      Serial.print(F("cm after ")); Serial.print(now - wallSearchStartMs);
-      Serial.println(F("ms -> FOLLOW"));
-      return false;
-    }
-    if (now - wallSearchStartMs >= WALL_SEARCH_TIMEOUT_MS) {
-      wallMode = WallMode::Done;
-      stopMotion();
-      Serial.println(F("WALL3 search timeout (end of wall?) -> STOP"));
-      return true;
-    }
-    // Negative command = toward the right wall (hardware-verified sign).
-    driveContinuous(WALL_SEARCH_SPEED, -WALL_SEARCH_STEER);
-    lastSteerCmd = -WALL_SEARCH_STEER; lastSteerMs = now;
-    STAGE_LOG(
-      Serial.print(F("WALL3 SEARCH t=")); Serial.print(now - wallSearchStartMs);
-      Serial.print(F("ms rWall="));
-      if (d.rightWallValid) Serial.print(d.rightWallCm, 1); else Serial.print(F("--"));
-      Serial.print(F("cm steer=")); Serial.print(-WALL_SEARCH_STEER);
-      Serial.print(F(" spd=")); Serial.println(WALL_SEARCH_SPEED));
-    return true;
-  }
-
-  // Follow mode: require a few consecutive gone readings before searching.
-  if (present) { wallGoneCount = 0; return false; }
-  if (wallGoneCount < 255) wallGoneCount++;
-  if (wallGoneCount < WALL_LOST_CONFIRM_COUNT) {
-    // Not confirmed yet: keep the last command (motors unchanged) and skip PD
-    // so a glitch or far reading does not produce a huge error/derivative.
-    return true;
-  }
-  wallMode = WallMode::Search;
-  wallSearchStartMs = now;
+void startCorner(const SensorData &d, unsigned long now) {
+  wallMode = WallMode::Corner;
+  cornerStartMs = now;
+  cornerMinCm = CORNER_REACQUIRE_CM;
+  cornerPivotCmd = 0;
   resetWallFollowState();
-  Serial.print(F("WALL3 wall lost (rWall="));
-  if (d.rightWallValid) Serial.print(d.rightWallCm, 1); else Serial.print(F("--"));
-  Serial.println(F("cm) -> SEARCH right"));
-  driveContinuous(WALL_SEARCH_SPEED, -WALL_SEARCH_STEER);
-  lastSteerCmd = -WALL_SEARCH_STEER; lastSteerMs = now;
-  return true;
+  Serial.print(F("WALL3 wall lost (raw=")); Serial.print(d.rightRawMm);
+  Serial.println(F("mm) -> CORNER right"));
+}
+
+// The range to a straight wall is shortest when the robot is square to it, so
+// the first rise after falling means parallel, whatever the corner angle was.
+bool cornerParallel(const SensorData &d) {
+  if (!d.rightWallValid || d.rightRawMm > CORNER_REACQUIRE_CM * 10.0f ||
+      d.rightWallCm > CORNER_REACQUIRE_CM) return false;
+  if (d.rightWallCm < cornerMinCm) cornerMinCm = d.rightWallCm;
+  return d.rightWallCm >= cornerMinCm + CORNER_PARALLEL_RISE_CM ||
+         d.rightWallCm * 10.0f <= (float)RIGHT_WALL_FOLLOW_TARGET_MM;
+}
+
+bool frontTooClose(const SensorData &d) {
+  if (!d.frontValid) return false;
+  const float frontCm = min(d.frontCm, d.frontRawCm + ULTRASONIC_FRONT_FORWARD_OFFSET_CM);
+  return frontCm <= CORNER_PIVOT_FRONT_CM;
+}
+
+// Steer on the front-right sensor: right while that side is open, left when a
+// surface closes in, so the arc follows whatever shape the corner has.
+int cornerArcSteer(const SensorData &d) {
+  if (!d.rightDiagValid) return -CORNER_STEER;
+  const float steer = CORNER_DIAG_GAIN * (d.rightDiagCm - CORNER_DIAG_TARGET_CM);
+  return -constrain((int)steer, -CORNER_STEER, CORNER_STEER);
+}
+
+// One direction per pivot: flipping as the sensors sweep would hold it in place.
+int cornerPivotSteer(const SensorData &d) {
+  if (cornerPivotCmd == 0) {
+    const bool rightBlocked = d.rightDiagValid && d.rightDiagCm <= CORNER_DIAG_TARGET_CM;
+    cornerPivotCmd = rightBlocked ? CORNER_PIVOT_STEER : -CORNER_PIVOT_STEER;
+  }
+  return cornerPivotCmd;
+}
+
+void driveCorner(const SensorData &d, unsigned long now) {
+  const bool pivot = frontTooClose(d);
+  if (!pivot) cornerPivotCmd = 0;
+  const int steer = pivot ? cornerPivotSteer(d) : cornerArcSteer(d);
+  driveContinuous(pivot ? 0 : CORNER_SPEED, steer);
+  lastSteerCmd = steer;
+  lastSteerMs = now;
+}
+
+void runCorner(const SensorData &d, unsigned long now) {
+  if (cornerParallel(d)) {
+    wallMode = WallMode::Follow;
+    wallFarCount = 0;
+    wallLastValidMs = now;
+    Serial.print(F("WALL3 wall reacquired at ")); Serial.print(d.rightWallCm, 1);
+    Serial.print(F("cm after ")); Serial.print(now - cornerStartMs);
+    Serial.println(F("ms -> FOLLOW"));
+    return;
+  }
+  if (now - cornerStartMs >= CORNER_TIMEOUT_MS) {
+    wallMode = WallMode::Done;
+    stopMotion();
+    Serial.println(F("WALL3 search timeout (end of wall?) -> STOP"));
+    return;
+  }
+  driveCorner(d, now);
+}
+
+// Returns true if the caller should skip PD following this loop.
+bool handleWallLost(const SensorData &d) {
+  const unsigned long now = millis();
+  if (wallMode == WallMode::Done) { stopMotion(); return true; }
+  if (wallMode == WallMode::Corner) {
+    runCorner(d, now);
+    return wallMode != WallMode::Follow;
+  }
+  if (wallEnded(d, now)) { startCorner(d, now); driveCorner(d, now); return true; }
+  // Unconfirmed far or dropped readings: keep the last command, skip PD.
+  return rightReadsFar(d) || !d.rightWallValid;
+}
+
+void enterWadi(unsigned long now) {
+  current = STAGE_WADI;
+  startWadi(now);
+  Serial.println(F("WALL3 sustained roll -> STAGE 4"));
 }
 
 // Stage 3: follow the wall on the right at RIGHT_WALL_FOLLOW_TARGET_MM (measured
 // from the robot center; the sensor layer already reports center-relative cm).
 void runWallFollow(const SensorData &d) {
+  if (wallMode != WallMode::Done && wadiTiltConfirmed(millis())) { enterWadi(millis()); return; }
   if (handleWallLost(d)) return; // searching for / waiting on a lost wall
   const float errorMm = d.rightWallCm * 10.0f - (float)RIGHT_WALL_FOLLOW_TARGET_MM;
 
@@ -328,6 +406,11 @@ void runWallFollow(const SensorData &d) {
   // low-passed to tame laser noise. d(error)/dt is a heading proxy: negative
   // means closing on the wall.
   const unsigned long now = millis();
+  // The physical approach-rate cap grows with speed; the gains shrink with it.
+  const int plannedSpeed = adjustedSpeed(DRIVE_SPEED);
+  const float gainScale = speedGainScale(plannedSpeed, DRIVE_SPEED,
+                                         WALL_GAIN_SCALE_MIN, WALL_GAIN_SCALE_MAX);
+  const float dErrMax = WALL_FOLLOW_DERR_MAX_MMPS * max(plannedSpeed, DRIVE_SPEED) / DRIVE_SPEED;
   if (!wallDerivInit) {
     wallDerivInit = true;
     wallPrevErrorMm = errorMm;
@@ -336,15 +419,15 @@ void runWallFollow(const SensorData &d) {
   } else if (now - wallPrevDerivMs >= WALL_FOLLOW_DERIV_INTERVAL_MS) {
     const float dt = (now - wallPrevDerivMs) / 1000.0f;
     const float raw = constrain((errorMm - wallPrevErrorMm) / dt,
-                                -WALL_FOLLOW_DERR_MAX_MMPS, WALL_FOLLOW_DERR_MAX_MMPS);
+                                -dErrMax, dErrMax);
     wallDErrFilt = WALL_FOLLOW_DERIV_LPF_ALPHA * raw +
                    (1.0f - WALL_FOLLOW_DERIV_LPF_ALPHA) * wallDErrFilt;
     wallPrevErrorMm = errorMm;
     wallPrevDerivMs = now;
   }
 
-  const int corr = steerFromPD(errorMm, wallDErrFilt, WALL_FOLLOW_GAIN,
-                               WALL_FOLLOW_DERIV_GAIN, WALL_FOLLOW_MAX_STEER,
+  const int corr = steerFromPD(errorMm, wallDErrFilt, WALL_FOLLOW_GAIN * gainScale,
+                               WALL_FOLLOW_DERIV_GAIN * gainScale, WALL_FOLLOW_MAX_STEER,
                                WALL_FOLLOW_DEADBAND_MM);
   // Hardware sign (verified from the crash-into-wall logs): a POSITIVE command
   // steers the robot away from the right wall, negative steers toward it.
@@ -420,13 +503,20 @@ void startStage(uint8_t stage) {
     Serial.println(F("ENTRY full logging ON: every sensor update and decision. USnew marks fresh ultrasonic samples."));
   } else if (stage == STAGE_FUNNEL) {
     current = STAGE_FUNNEL;
+    funnelExitPending = false;
     Serial.println(F("STAGE 2: funnel centering; start already aligned along funnel. S/X stops."));
     Serial.println(F("ENTRY full logging ON: every sensor update and decision. USnew marks fresh ultrasonic samples."));
     settleEntryReadings(EntryMode::CenterDrive);
   } else if (stage == STAGE_WALL) {
     current = STAGE_WALL;
     resetWallStage();
-    Serial.println(F("STAGE 3: right-wall follow @30 cm. S/X stops."));
+    Serial.print(F("STAGE 3: right-wall follow @")); Serial.print(RIGHT_WALL_FOLLOW_TARGET_MM / 10);
+    Serial.println(F(" cm. S/X stops."));
+  } else if (stage == STAGE_WADI) {
+    current = STAGE_WADI;
+    resetWadiTilt();
+    startWadi(millis());
+    Serial.println(F("STAGE 4: wadi, steering on roll. S/X stops."));
   } else if (stage >= STAGE_OPEN && stage <= STAGE_LIGHT) {
     current = STAGE_NONE;
     Serial.print(F("Stage ")); Serial.print(stage);
@@ -447,6 +537,7 @@ void stopStage() {
 }
 
 bool stageRunning() { return current != STAGE_NONE; }
+uint8_t currentStage() { return static_cast<uint8_t>(current); }
 
 void runStageManager() {
   if (current == STAGE_NONE) return;
@@ -458,7 +549,9 @@ void runStageManager() {
   const float safetyFrontCm = entryStage
       ? min(d.frontCm, d.frontRawCm + ULTRASONIC_FRONT_FORWARD_OFFSET_CM)
       : d.frontCm;
-  if (d.frontValid && safetyFrontCm <= FRONT_EMERGENCY_STOP_CM) {
+  // A corner pivots clear of the wall on the spot, so it must not freeze here.
+  const bool cornering = current == STAGE_WALL && wallMode == WallMode::Corner;
+  if (!cornering && d.frontValid && safetyFrontCm <= FRONT_EMERGENCY_STOP_CM) {
     stopMotion();
     // A cancelled timed turn cannot be resumed or counted as a completed turn.
     if (entryStage) {
@@ -486,6 +579,7 @@ void runStageManager() {
     case STAGE_OPEN: runEntryStages(d); break;
     case STAGE_FUNNEL: runEntryStages(d); break;
     case STAGE_WALL: runWallFollow(d); break;
+    case STAGE_WADI: if (!runWadi(millis())) stopStage(); break;
     default: stopStage(); break;
   }
 }

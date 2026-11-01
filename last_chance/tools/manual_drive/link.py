@@ -58,7 +58,7 @@ class Link:
                            "and close other serial monitors.")
 
 
-def fields_warning(fields):
-    if tuple(fields) != EXPECTED_FIELDS:
+def fields_warning(fields, expected=EXPECTED_FIELDS):
+    if tuple(fields) != expected:
         return "Firmware FIELDS differ from this tool's copy; recording with the firmware's list."
     return None

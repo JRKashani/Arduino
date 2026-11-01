@@ -29,4 +29,14 @@ void stopMotion(); // Cancels countdown too.
 // speed and steer are clamped by the motor library to [-255, 255].
 void driveContinuous(int speed, int steer, int bias = MOTOR_BALANCE_BIAS);
 
+// Optional hook applied to every driveContinuous() command (live overrides).
+typedef void (*DriveAdjust)(int &speed, int &steer);
+void setDriveAdjust(DriveAdjust adjust);
+// Continuous command now applied to the motors; 0 when stopped or in a timed move.
+int appliedSpeed();
+int adjustedSpeed(int speed); // speed after the drive adjust hook, for planning
+int appliedSteer();
+// True during a timed move (countdown included), which ignores the hook.
+bool motionTimed();
+
 #endif

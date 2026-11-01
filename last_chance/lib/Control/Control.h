@@ -20,6 +20,17 @@ int scaleSpeedBySteer(int baseSpeed, int minSpeed, int steer, int maxSteer);
 // fullDist, linear in between (rounded). Used for "obstacle ahead" steering.
 int rampByProximity(float distance, float startDist, float fullDist, int maxOutput);
 
+// Gain scheduling: distance changes faster at higher speed, so the loop gain
+// grows with speed while the sensor delay stays fixed. Multiplying both PD gains
+// by this keeps the response time about the same. refSpeed / speed, limited to
+// [minScale, maxScale]; 1 when speed is not positive.
+float speedGainScale(int speed, int refSpeed, float minScale, float maxScale);
+
+// Slope steering: 0 inside +-deadbandDeg, otherwise gain * roll, rounded and
+// clamped to [-maxSteer, maxSteer]. Steers down off a side slope, so the sign
+// follows the roll.
+int steerFromRoll(float rollDeg, float gain, float deadbandDeg, int maxSteer);
+
 // Slew-rate limiter: move `current` toward `target` by at most
 // maxRatePerS * dtS (rounded, at least 1 when rate > 0 and dt > 0).
 int slewLimit(int current, int target, float maxRatePerS, float dtS);

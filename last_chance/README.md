@@ -11,6 +11,9 @@ Manual drive logger: drive the robot from the PC keyboard while every sensor
 update is recorded, then summarize expected values per track segment. See
 [manual drive instructions](docs/manual-drive.md).
 
+Autonomous stages with live keyboard overrides: see
+[auto drive instructions](docs/auto-drive.md).
+
 Distance-sensor assignment: [guided US / right-laser / analog-IR test](docs/distance-test.md).
 Build/upload `distance_test`, then run the recorder directly from PowerShell:
 `& .\.venv\Scripts\python.exe -u tools\distance_test\distance_mission.py record --sensor us --port COM7`.

@@ -13,6 +13,8 @@ bool initialized = false;
 unsigned long phaseStartMs = 0, durationMs = 0;
 int correction = 0;
 int timedPwm = MOTION_PWM;
+DriveAdjust driveAdjust = nullptr;
+int currentSpeed = 0, currentSteer = 0;
 
 bool scheduleMotion(unsigned long duration, int turn) {
   const int bias = turn == 0 ? MOTION_STRAIGHT_BIAS : MOTOR_BALANCE_BIAS;
@@ -47,10 +49,21 @@ void setupMotionCapsule() {
 }
 
 bool motionBusy() { return state != State::Idle; }
+bool motionTimed() { return state == State::Countdown || state == State::Moving; }
+void setDriveAdjust(DriveAdjust adjust) { driveAdjust = adjust; }
+int appliedSpeed() { return currentSpeed; }
+
+int adjustedSpeed(int speed) {
+  int steer = 0;
+  if (driveAdjust) driveAdjust(speed, steer);
+  return speed;
+}
+int appliedSteer() { return currentSteer; }
 
 void stopMotion() {
   if (initialized) motors.stop();
   state = State::Idle;
+  currentSpeed = currentSteer = 0;
 }
 
 bool driveCm(float distanceCm) {
@@ -85,6 +98,9 @@ bool driveStageCm(float distanceCm) {
 
 void driveContinuous(int speed, int steer, int bias) {
   if (!initialized) return;
+  if (driveAdjust) driveAdjust(speed, steer);
+  currentSpeed = speed;
+  currentSteer = steer;
   state = State::Manual;
   motors.setBias(bias);
   motors.straight(speed);

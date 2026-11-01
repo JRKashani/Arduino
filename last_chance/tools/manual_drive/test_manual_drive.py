@@ -20,6 +20,8 @@ def s_line(t=1000, speed=0, l_cm=31.2, l_ok=1, f_cm=85.0, f_ok=1, roll=0.5):
               36.1, 1, 36.1, "F", 512, 498, 1, roll, -0.2, 0.01, 0.0, 1.0]
     return "S," + ",".join(str(v) for v in values)
 
+AUTO_TEST_FIELDS = protocol.AUTO_FIELDS
+
 
 class FakePort:
     def __init__(self, incoming=b""):
@@ -198,6 +200,71 @@ class RecorderTests(TempSession):
         self.port.feed(s_line(l_ok=0))
         rec.tick()
         self.assertIn("L   -- ", status_text(rec))
+
+
+class AutoRecorderTests(TempSession):
+    def setUp(self):
+        super().setUp()
+        from auto_drive import AutoRecorder
+        self.session.open_samples(AUTO_TEST_FIELDS)
+        self.port = FakePort()
+        self.clock = Clock()
+        self.keys = []
+        self.rec = AutoRecorder(Link(self.port, self.session), self.session, AUTO_TEST_FIELDS,
+                                self.take_keys, out=lambda *a, **k: None, clock=self.clock)
+
+    def take_keys(self):
+        keys, self.keys = self.keys, []
+        return keys
+
+    def sent(self):
+        return self.port.sent
+
+    def test_stage_key_starts_and_event_switches_mode(self):
+        self.rec.handle_key("3")
+        self.assertIn("START,3", self.sent())
+        self.rec.handle_line("EVT,10,STAGE_3")
+        self.assertEqual((self.rec.stage, self.rec.segment), (3, 3))
+
+    def test_overrides_become_trim_not_drive(self):
+        self.rec.handle_line("EVT,10,STAGE_3")
+        self.rec.handle_key("w")
+        self.rec.handle_key("left")
+        self.assertEqual(self.sent()[-1], "TRIM,10,20")
+        self.assertFalse(any(line.startswith("D,") for line in self.sent()))
+
+    def test_nudge_expires_but_speed_trim_stays(self):
+        self.rec.handle_line("EVT,10,STAGE_3")
+        self.rec.handle_key("w")
+        self.rec.handle_key("d")
+        self.clock.now += 0.6
+        self.rec.beat()
+        self.assertEqual(self.sent()[-1], "TRIM,10,0")
+
+    def test_space_stops_stage(self):
+        self.rec.handle_line("EVT,10,STAGE_2")
+        self.rec.handle_key(" ")
+        self.assertIn("STOP", self.sent())
+        self.rec.handle_line("EVT,11,STAGE_0")
+        self.assertEqual(self.rec.stage, 0)
+
+    def test_second_stage_needs_stop_first(self):
+        self.rec.handle_line("EVT,10,STAGE_3")
+        self.rec.handle_key("1")
+        self.assertNotIn("START,1", self.sent())
+
+    def test_stage_end_clears_trim_and_keys_drive_again(self):
+        self.rec.handle_line("EVT,10,STAGE_3")
+        self.rec.handle_key("w")
+        self.rec.handle_line("EVT,11,STAGE_0")
+        self.rec.handle_key("w")
+        self.assertEqual(self.rec.trim_speed, 0)
+        self.assertEqual(self.sent()[-1], "D,40,0")
+
+    def test_board_reset_returns_to_stopped(self):
+        self.rec.handle_line("EVT,10,STAGE_3")
+        self.rec.handle_line("BOOT,MANUAL,1")
+        self.assertEqual(self.rec.stage, 0)
 
 
 class SummaryTests(TempSession):

@@ -120,7 +120,10 @@ class Recorder:
             self.beat()
         if now >= self.next_status:
             self.next_status = now + STATUS_S
-            self.out("\r" + status_text(self).ljust(118), end="", flush=True)
+            self.out("\r" + self.status().ljust(118), end="", flush=True)
+
+    def status(self):
+        return status_text(self)
 
     def message(self, text):
         self.out("\n" + text, flush=True)

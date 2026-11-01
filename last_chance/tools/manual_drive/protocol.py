@@ -10,8 +10,10 @@ EXPECTED_FIELDS = (
     "f_cm", "f_ok", "f_sample_cm", "d_cm", "d_ok", "d_sample_cm", "us_new",
     "ldr_l", "ldr_r", "imu_ok", "roll_deg", "pitch_deg", "ax_g", "ay_g", "az_g",
 )
+AUTO_FIELDS = EXPECTED_FIELDS + ("stage", "timed", "trim_speed", "trim_steer")
 INT_FIELDS = {"t_ms", "speed", "steer", "blocked", "l_ok", "l_raw_mm", "r_ok",
-              "r_raw_mm", "f_ok", "d_ok", "ldr_l", "ldr_r", "imu_ok"}
+              "r_raw_mm", "f_ok", "d_ok", "ldr_l", "ldr_r", "imu_ok",
+              "stage", "timed", "trim_speed", "trim_steer"}
 TEXT_FIELDS = {"us_new"}
 # Distance channels and the validity flag that gates each one.
 DISTANCES = {"l_cm": "l_ok", "r_cm": "r_ok", "f_cm": "f_ok", "d_cm": "d_ok"}

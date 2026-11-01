@@ -97,10 +97,12 @@ const float STAGE1_EQUAL_TOLERANCE_CM = 2.0f;
 const int STAGE2_DRIVE_PWM = MOTION_PWM;
 const float STAGE2_EQUAL_TOLERANCE_CM = 2.0f;
 const float STAGE2_CORRECTION_DISTANCE_CM = 5.0f;
+// Funnel exit: left laser invalid this long with the right laser valid (8 manual runs).
+const unsigned long FUNNEL_EXIT_CONFIRM_MS = 500UL;
 const unsigned long ENTRY_MEASURE_SETTLE_MS = 700UL; // refill five front samples
 
 // Stage 3
-const int RIGHT_WALL_FOLLOW_TARGET_MM = 300; // 30 cm from robot center
+const int RIGHT_WALL_FOLLOW_TARGET_MM = 200; // 20 cm from robot center
 const float WALL_FOLLOW_GAIN = 0.10;         // Kp: steer per mm of distance error
 const int WALL_FOLLOW_MAX_STEER = 25;        // clamp on the total (P+D) steer = max turn sharpness
 const float WALL_FOLLOW_DEADBAND_MM = 5.0;   // no P correction within this band (D still acts)
@@ -108,6 +110,9 @@ const float WALL_FOLLOW_DEADBAND_MM = 5.0;   // no P correction within this band
 const float WALL_FOLLOW_DERIV_GAIN = 0.30;   // Kd: steer per (mm/s); ~critical damping for Kp 0.10 (model: zeta~0.9)
 const unsigned long WALL_FOLLOW_DERIV_INTERVAL_MS = 100UL; // derivative recompute cadence (stable dt)
 const float WALL_FOLLOW_DERIV_LPF_ALPHA = 0.4f; // dError low-pass (0..1, higher = less smoothing)
+// Gain scheduling: Kp and Kd are tuned at DRIVE_SPEED and scale with DRIVE_SPEED / speed.
+const float WALL_GAIN_SCALE_MIN = 0.5f;
+const float WALL_GAIN_SCALE_MAX = 1.5f;
 // Speed scheduling: DRIVE_SPEED when steering straight, down to this at max steer.
 const int WALL_FOLLOW_MIN_SPEED = 30;
 // Anti-chatter (robot physics, not track geometry):
@@ -121,12 +126,22 @@ const float WALL_FOLLOW_STEER_SLEW_PER_S = 150.0f; // max steer change per secon
 // Steering dead zone: |steer| below ~5 barely turns the robot (friction/caster),
 // seen as parallel travel at +-4 cm offset. Added only when correcting distance.
 const int STEER_DEADZONE_COMP = 4;
-// Outside corner / wall lost: arc right (toward the lost wall) until it returns.
-const uint8_t WALL_LOST_CONFIRM_COUNT = 3;        // consecutive gone readings before searching
-const int WALL_REACQUIRE_MM = 600;               // reacquire only at/below this (hysteresis vs gone threshold)
-const int WALL_SEARCH_SPEED = 40;                 // base speed while searching
-const int WALL_SEARCH_STEER = 12;                 // steer magnitude toward the wall while searching
-const unsigned long WALL_SEARCH_TIMEOUT_MS = 8000UL; // arc ~18 deg/s at 40/12 => 90 deg ~5 s; 8 s ~ 145 deg, then stop
+// Outside corner: turn right until the right laser shows the robot is parallel
+// to the next wall. No angle is assumed, so any corner up to about 135 deg works.
+const uint8_t WALL_LOST_CONFIRM_COUNT = 3;       // consecutive far raw readings = wall ended
+const unsigned long WALL_END_LEFT_HOLD_MS = 1200UL; // far time that counts during a left turn
+const int WALL_END_RAW_MM = 500;                 // raw right laser beyond this is past the wall end
+const int LASER_NO_TARGET_MM = 8000;             // 8190/8191 = no return, not a distance
+const unsigned long WALL_INVALID_HOLD_MS = 800UL; // dropped readings tolerated before turning
+const int CORNER_SPEED = 40;                     // arc around the wall end
+const int CORNER_STEER = 18;
+const int CORNER_PIVOT_STEER = 20;               // on the spot; +-20 at speed 0 rotates (logs)
+constexpr float CORNER_PIVOT_FRONT_CM = 35.0f;   // pivot at/below this, from robot center
+const float CORNER_DIAG_TARGET_CM = 30.0f;       // front-right range the arc holds; closer steers left
+const float CORNER_DIAG_GAIN = 1.5f;             // steer per cm of front-right range error
+const float CORNER_REACQUIRE_CM = 50.0f;         // the next wall counts only at/below this
+const float CORNER_PARALLEL_RISE_CM = 1.5f;      // rise above the minimum that means parallel
+const unsigned long CORNER_TIMEOUT_MS = 8000UL;  // no wall by then: stop
 // Inside corner anticipation: steer away as a wall closes in ahead.
 // front: center-relative nose distance. r45: raw slant of the right-45 sensor;
 // on a straight wall at 30 cm it reads ~(30-5.5)*sqrt(2) = ~35 cm.
@@ -148,11 +163,21 @@ const int MANUAL_MAX_SPEED = 120;                // |speed| accepted from the PC
 const int MANUAL_MAX_STEER = 80;                 // |steer| accepted from the PC
 const unsigned long MANUAL_WATCHDOG_MS = 600UL;  // stop if the PC goes silent
 
+// Auto drive (env:auto_drive): stages with live PC overrides.
+const int AUTO_MAX_SPEED = 100;                  // speed cap with trim applied
+const int AUTO_MAX_STAGE = 4;                    // highest implemented stage
+
 // Stage 4
-const float TILT_TOLERANCE_DEG = 5.0;
-const float ROLL_CORRECTION_GAIN = 2.0;
-const int STAGE4_CLIMB_SPEED = 60;
-const unsigned long FLAT_DURATION_REQUIRED_MS = 1000;
+const float TILT_TOLERANCE_DEG = 5.0;            // below this counts as flat
+const float ROLL_CORRECTION_GAIN = 1.0;          // steer per degree, as the manual runs
+const int STAGE4_CLIMB_SPEED = 50;
+const unsigned long FLAT_DURATION_REQUIRED_MS = 5000UL; // flat legs inside last about 2 s
+const float WADI_ROLL_TAU_S = 0.4f;              // roll low-pass
+const float WADI_ENTRY_TILT_DEG = 6.0f;          // flat floor peaks under 5 filtered
+const unsigned long WADI_TILT_CONFIRM_MS = 300UL;
+const float WADI_ROLL_DEADBAND_DEG = 2.0f;
+const int WADI_MAX_STEER = 18;
+const unsigned long WADI_TIMEOUT_MS = 40000UL;
 
 // Stage 5
 const int LIGHT_DIFFERENCE_TOLERANCE = 30;

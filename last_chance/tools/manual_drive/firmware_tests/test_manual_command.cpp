@@ -33,6 +33,25 @@ static void testKeywords() {
   CHECK(parse("INFO").type == ManualCommandType::Info);
 }
 
+static void testStageCommands() {
+  ManualCommand c = parse("START,3");
+  CHECK(c.type == ManualCommandType::Start && c.stage == 3);
+  c = parse("TRIM,10,-20");
+  CHECK(c.type == ManualCommandType::Trim && c.speed == 10 && c.steer == -20);
+  const char *bad[] = {"START", "START,", "START,0", "START,10", "START,a", "TRIM,1", "TRIM,a,1"};
+  for (const char *line : bad) CHECK(parse(line).type == ManualCommandType::Invalid);
+}
+
+static void testTrim() {
+  CHECK(trimmedSpeed(50, 20, 30, 100) == 70);
+  CHECK(trimmedSpeed(50, -40, 30, 100) == 30);   // never below the stall limit
+  CHECK(trimmedSpeed(90, 40, 30, 100) == 100);
+  CHECK(trimmedSpeed(0, 40, 30, 100) == 0);      // a stopped stage stays stopped
+  CHECK(trimmedSpeed(-40, 20, 30, 100) == -40);
+  CHECK(trimmedSteer(10, 20, 80) == 30);
+  CHECK(trimmedSteer(-70, -20, 80) == -80);
+}
+
 static void testSafety() {
   CHECK(frontBlocksForward(true, 50, true, 20.0f, 20.0f));
   CHECK(!frontBlocksForward(true, 50, true, 20.1f, 20.0f));
@@ -50,7 +69,7 @@ static void testWatchdog() {
 }
 
 int main() {
-  testDrive(); testClamp(); testMalformed(); testKeywords(); testSafety(); testWatchdog();
+  testDrive(); testClamp(); testMalformed(); testKeywords(); testStageCommands(); testTrim(); testSafety(); testWatchdog();
   std::printf(failures ? "%d FAILED\n" : "ALL PASSED\n", failures);
   return failures ? 1 : 0;
 }

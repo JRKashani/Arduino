@@ -32,6 +32,13 @@ int rampByProximity(float distance, float startDist, float fullDist, int maxOutp
   return (int)(frac * maxOutput + 0.5f);
 }
 
+float speedGainScale(int speed, int refSpeed, float minScale, float maxScale) {
+  if (speed <= 0) return 1.0f;
+  const float scale = (float)refSpeed / (float)speed;
+  if (scale < minScale) return minScale;
+  return scale > maxScale ? maxScale : scale;
+}
+
 int slewLimit(int current, int target, float maxRatePerS, float dtS) {
   if (maxRatePerS <= 0.0f || dtS <= 0.0f) return current;
   int step = (int)(maxRatePerS * dtS + 0.5f);
@@ -45,4 +52,11 @@ int compensateDeadzone(int cmd, int comp) {
   if (cmd > 0) return cmd + comp;
   if (cmd < 0) return cmd - comp;
   return 0;
+}
+
+int steerFromRoll(float rollDeg, float gain, float deadbandDeg, int maxSteer) {
+  if (rollDeg <= deadbandDeg && rollDeg >= -deadbandDeg) return 0;
+  const float steer = gain * rollDeg;
+  const int rounded = (int)(steer + (steer >= 0.0f ? 0.5f : -0.5f));
+  return rounded > maxSteer ? maxSteer : (rounded < -maxSteer ? -maxSteer : rounded);
 }

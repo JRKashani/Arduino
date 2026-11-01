@@ -34,13 +34,18 @@ void printImu(const ADXL335Reading &imu) {
 }
 } // namespace
 
-void printSample(const SensorData &d, const ADXL335Reading &imu,
-                 const ManualDriveStatus &drive) {
+void printSampleBody(const SensorData &d, const ADXL335Reading &imu,
+                     const ManualDriveStatus &drive) {
   Serial.print(F("S,")); Serial.print(d.timestampMs);
   printDrive(drive);
   printLasers(d);
   printUltrasonics(d);
   field((long)d.ldrLeft); field((long)d.ldrRight);
   printImu(imu);
+}
+
+void printSample(const SensorData &d, const ADXL335Reading &imu,
+                 const ManualDriveStatus &drive) {
+  printSampleBody(d, imu, drive);
   Serial.println();
 }

@@ -17,6 +17,7 @@ enum Stage : uint8_t {
 void startStage(uint8_t stage);
 void stopStage();
 bool stageRunning();
+uint8_t currentStage();
 
 /* Run the active stage controller once per loop. */
 void runStageManager();
