@@ -105,7 +105,15 @@ Far readings while steering left do not count unless they last 1.2 s
 (`WALL_END_LEFT_HOLD_MS`). Leaving an inside corner the left yaw sweeps the laser
 out for up to 0.7 s, and turning right there aims the robot at the next wall.
 
-## 9. Wadi
+## 9. Entry stages
+
+Stage 1 keeps driving when the ultrasonic gives no echo, at PWM 45, as long as the
+last range was at least 60 cm, for up to 5 s, and front-right is over 25 cm. Timed
+turns are scaled by `ENTRY_TURN_SCALE`. Stage 2 steers continuously on L - R and does
+not use the front range for centering. The funnel exit counts only after L + R has
+been at or under 70 cm, because the wide mouth also loses the left laser.
+
+## 10. Wadi
 
 The lasers see over the wadi sides, so Stage 4 runs on roll. Stage 3 hands over when
 the roll, low-passed at 0.4 s, holds 6 degrees for 0.3 s. Key 4 starts it directly.

@@ -94,9 +94,20 @@ const int STAGE1_APPROACH_PWM = MOTION_PWM;
 constexpr uint8_t ENTRY_TURN_CALIBRATION_INDEX = 5;
 const float STAGE1_EQUAL_TOLERANCE_CM = 2.0f;
 // Stage 2: 45-degree alignment and discrete funnel centering.
-const int STAGE2_DRIVE_PWM = MOTION_PWM;
-const float STAGE2_EQUAL_TOLERANCE_CM = 2.0f;
-const float STAGE2_CORRECTION_DISTANCE_CM = 5.0f;
+const int STAGE2_DRIVE_PWM = 50;
+const int STAGE2_MIN_PWM = 40;                    // while steering hard
+const float STAGE2_CENTER_KP = 0.5f;             // steer per cm of L - R
+const float STAGE2_CENTER_KD = 1.0f;             // steer per cm/s of L - R
+const float STAGE2_RATE_MAX_CMPS = 30.0f;
+const float STAGE2_DEADBAND_CM = 1.0f;
+const int STAGE2_MAX_STEER = 15;                 // manual runs stayed within 15
+const float STAGE2_NARROW_WIDTH_CM = 70.0f;      // L + R: the wide mouth is past
+const unsigned long STAGE2_INVALID_HOLD_MS = 400UL;
+const float ENTRY_TURN_SCALE = 0.8f;             // timed turns overshot by about 25%, estimated from logs
+const int STAGE1_BLIND_PWM = 45;                 // approach with no front echo
+const float STAGE1_BLIND_MIN_FRONT_CM = 60.0f;   // last range must be at least this
+const unsigned long STAGE1_BLIND_MAX_MS = 5000UL;
+const float STAGE1_BLIND_DIAG_CM = 25.0f;        // front-right closer than this stops it
 // Funnel exit: left laser invalid this long with the right laser valid (8 manual runs).
 const unsigned long FUNNEL_EXIT_CONFIRM_MS = 500UL;
 const unsigned long ENTRY_MEASURE_SETTLE_MS = 700UL; // refill five front samples
