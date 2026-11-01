@@ -111,6 +111,7 @@ const int STAGE1_BLIND_PWM = 45;                 // approach with no front echo
 const float STAGE1_BLIND_MIN_FRONT_CM = 60.0f;   // last range must be at least this
 const unsigned long STAGE1_BLIND_MAX_MS = 5000UL;
 const unsigned long STAGE1_MATCH_BLIND_MS = 2000UL; // same, while matching front to side
+const float STAGE1_FUNNEL_WIDTH_CM = 85.0f;      // L + R: Stage 1 is at the funnel; stray left spikes read 130+
 const float STAGE1_DIAG_STOP_CM = 18.0f;         // front-right this close also ends a drive
 // Funnel exit: left laser invalid this long with the right laser valid (8 manual runs).
 const unsigned long FUNNEL_EXIT_CONFIRM_MS = 500UL;

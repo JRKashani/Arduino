@@ -111,9 +111,10 @@ A missing reading means open space, not an error. Stage 1 keeps driving when the
 ultrasonic gives no echo, at PWM 45, as long as the last range was at least 60 cm,
 for up to 5 s. Front-right at or under 18 cm also ends a drive, because the
 ultrasonic misses angled walls. The turn goes toward the side that has a reading, or
-the closer one if both do. Timed turns are scaled by `ENTRY_TURN_SCALE`, and the
-front stop is off while one spins. Driving after the turn holds the side distance the
-turn left, and L + R at or under 70 cm goes straight to Stage 2.
+the closer one if both do, and always left when front-right is close. Timed turns are
+scaled by `ENTRY_TURN_SCALE`, and the front stop is off while one spins. Driving after
+the turn holds the side distance the turn left. L + R at or under 85 cm, checked then
+and before choosing a turn, goes straight to Stage 2.
 
 Stage 2 steers continuously on L - R, with each side capped at 45 cm and a missing
 side counted as 45. The front-right sensor adds left steer as in Stage 3. It stops

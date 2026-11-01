@@ -171,6 +171,11 @@ void driveAlongSide(const SensorData &d, float sideCm) {
   driveContinuous(STAGE1_APPROACH_PWM, steer, MOTION_STRAIGHT_BIAS);
 }
 
+bool funnelWallsInRange(const SensorData &d) {
+  return d.leftWallValid && d.rightWallValid &&
+         d.leftWallCm + d.rightWallCm <= STAGE1_FUNNEL_WIDTH_CM;
+}
+
 void enterFunnelFromMatch() {
   logEntryDecision(F("STOP; both funnel walls in range; hand off to STAGE 2"));
   current = STAGE_FUNNEL;
@@ -256,12 +261,14 @@ void runEntryStages(const SensorData &d) {
 
   if (entryMode == EntryMode::ChooseDirection) {
     stopMotion();
+    if (funnelWallsInRange(d)) { enterFunnelFromMatch(); return; }
     // A side with no return is the far one. Nothing on either side cannot pick.
     if (!d.leftWallValid && !d.rightWallValid) {
       logEntryDecision(F("STOP; no side reading"));
       return;
     }
-    const bool leftCloser = !d.rightWallValid ||
+    // A close front-right surface means the wall runs that way: never turn into it.
+    const bool leftCloser = diagClose(d) || !d.rightWallValid ||
         (d.leftWallValid && d.leftWallCm < d.rightWallCm);
     entryFirstTurn = leftCloser ? TurnDirection::Left : TurnDirection::Right;
     Serial.print(F("ENTRY L=")); Serial.print(d.leftWallCm, 1);
@@ -282,11 +289,7 @@ void runEntryStages(const SensorData &d) {
       logEntryDecision(F("STOP; invalid original-wall side reading"));
       stopMotion(); return;
     }
-    if (d.leftWallValid && d.rightWallValid &&
-        d.leftWallCm + d.rightWallCm <= STAGE2_NARROW_WIDTH_CM) {
-      enterFunnelFromMatch();
-      return;
-    }
+    if (funnelWallsInRange(d)) { enterFunnelFromMatch(); return; }
     if (!d.frontValid) {
       if (millis() - approachLastValidMs < STAGE1_MATCH_BLIND_MS && !diagClose(d)) {
         logEntryDecision(F("DRIVE_FORWARD; front blind during match"));
