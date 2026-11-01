@@ -26,6 +26,10 @@ int rampByProximity(float distance, float startDist, float fullDist, int maxOutp
 // [minScale, maxScale]; 1 when speed is not positive.
 float speedGainScale(int speed, int refSpeed, float minScale, float maxScale);
 
+// Away steer (positive) from a close surface takes over from cmd when larger.
+// With no away steer cmd passes through, so it can still steer the other way.
+int addAwaySteer(int cmd, int away);
+
 // Slope steering: 0 inside +-deadbandDeg, otherwise gain * roll, rounded and
 // clamped to [-maxSteer, maxSteer]. Steers down off a side slope, so the sign
 // follows the roll.

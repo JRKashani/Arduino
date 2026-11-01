@@ -95,6 +95,12 @@ void test_roll_steer_follows_roll_inside_limits() {
   TEST_ASSERT_EQUAL_INT(-18, steerFromRoll(-30.0f, 1.0f, 2.0f, 18));
 }
 
+void test_away_steer_keeps_right_steer_when_clear() {
+  TEST_ASSERT_EQUAL_INT(-10, addAwaySteer(-10, 0));
+  TEST_ASSERT_EQUAL_INT(5, addAwaySteer(-10, 5));
+  TEST_ASSERT_EQUAL_INT(12, addAwaySteer(12, 5));
+}
+
 const RecoveryConfig kRecovery = {200, 1000, 900, 20000, 3};
 
 void test_recovery_needs_held_block() {
@@ -167,6 +173,7 @@ int main(int, char **) {
   RUN_TEST(test_gain_scale_follows_speed);
   RUN_TEST(test_gain_scale_limits);
   RUN_TEST(test_roll_steer_follows_roll_inside_limits);
+  RUN_TEST(test_away_steer_keeps_right_steer_when_clear);
   RUN_TEST(test_recovery_needs_held_block);
   RUN_TEST(test_recovery_phases_in_order);
   RUN_TEST(test_recovery_limits_tries);

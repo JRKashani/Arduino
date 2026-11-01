@@ -27,6 +27,8 @@ unsigned long funnelExitStartMs = 0;
 bool funnelExitPending = false;
 bool funnelNarrowSeen = false;
 float approachLastFrontCm = 0.0f;
+float matchSideCm = 0.0f;
+bool matchSideSet = false;
 unsigned long approachLastValidMs = 0;
 bool centerRateInit = false;
 float centerPrevErrorCm = 0.0f;
@@ -154,6 +156,29 @@ void updateCenterRate(float errorCm, unsigned long now) {
   }
 }
 
+// Timed turns end up to about 15 deg off, so hold the distance the turn left us at.
+void driveAlongSide(const SensorData &d, float sideCm) {
+  const unsigned long now = millis();
+  if (!matchSideSet) { matchSideSet = true; matchSideCm = sideCm; resetCenterDrive(); }
+  const float errorCm = sideCm - matchSideCm;
+  updateCenterRate(errorCm, now);
+  const int out = steerFromPD(errorCm, centerRateFilt, STAGE1_SIDE_KP, STAGE1_SIDE_KD,
+                              STAGE2_MAX_STEER, STAGE2_DEADBAND_CM);
+  const bool wallOnRight = entryFirstTurn == TurnDirection::Left;
+  const int away = wallOnRight && d.rightDiagValid
+      ? rampByProximity(d.rightDiagCm, CORNER_R45_START_CM, CORNER_R45_FULL_CM, STAGE2_MAX_STEER) : 0;
+  const int steer = addAwaySteer(wallOnRight ? -out : out, away);
+  driveContinuous(STAGE1_APPROACH_PWM, steer, MOTION_STRAIGHT_BIAS);
+}
+
+void enterFunnelFromMatch() {
+  logEntryDecision(F("STOP; both funnel walls in range; hand off to STAGE 2"));
+  current = STAGE_FUNNEL;
+  funnelExitPending = false;
+  Serial.println(F("STAGE 1 complete -> STAGE 2: already inside the funnel."));
+  settleEntryReadings(EntryMode::CenterDrive);
+}
+
 // Stage 2: steer on L - R while moving. Positive means nearer the right wall,
 // and positive steer goes left. The front range plays no part in centering.
 void runCenterDrive(const SensorData &d) {
@@ -172,7 +197,7 @@ void runCenterDrive(const SensorData &d) {
                              STAGE2_MAX_STEER, STAGE2_DEADBAND_CM);
   const int away = d.rightDiagValid
       ? rampByProximity(d.rightDiagCm, CORNER_R45_START_CM, CORNER_R45_FULL_CM, STAGE2_MAX_STEER) : 0;
-  const int target = max(pd, away);
+  const int target = addAwaySteer(pd, away);
   centerSteerCmd = slewLimit(centerSteerCmd, target, WALL_FOLLOW_STEER_SLEW_PER_S,
                              (now - centerSteerMs) / 1000.0f);
   centerSteerMs = now;
@@ -257,6 +282,11 @@ void runEntryStages(const SensorData &d) {
       logEntryDecision(F("STOP; invalid original-wall side reading"));
       stopMotion(); return;
     }
+    if (d.leftWallValid && d.rightWallValid &&
+        d.leftWallCm + d.rightWallCm <= STAGE2_NARROW_WIDTH_CM) {
+      enterFunnelFromMatch();
+      return;
+    }
     if (!d.frontValid) {
       if (millis() - approachLastValidMs < STAGE1_MATCH_BLIND_MS && !diagClose(d)) {
         logEntryDecision(F("DRIVE_FORWARD; front blind during match"));
@@ -292,7 +322,7 @@ void runEntryStages(const SensorData &d) {
       logEntryDecision(F("DRIVE_FORWARD; front greater than original-wall side"));
       entryMatchInitialized = true;
       entryPreviousMatchErrorCm = errorCm;
-      driveContinuous(STAGE1_APPROACH_PWM, 0, MOTION_STRAIGHT_BIAS);
+      driveAlongSide(d, sideCm);
     }
     return;
   }
@@ -308,6 +338,7 @@ void runEntryStages(const SensorData &d) {
   switch (entryMode) {
     case EntryMode::Turning:
       entryMatchInitialized = false;
+      matchSideSet = false;
       approachLastValidMs = millis();
       settleEntryReadings(EntryMode::SeekEquality);
       break;
@@ -673,7 +704,10 @@ void runStageManager() {
       : d.frontCm;
   // A corner pivots clear of the wall on the spot, so it must not freeze here.
   const bool cornering = current == STAGE_WALL && wallMode == WallMode::Corner;
-  const bool frontBlocked = !cornering && d.frontValid && safetyFrontCm <= FRONT_EMERGENCY_STOP_CM;
+  // A timed entry turn spins on the spot, and its sweep passes close surfaces.
+  const bool spinning = entryStage && motionBusy();
+  const bool frontBlocked = !cornering && !spinning && d.frontValid &&
+                            safetyFrontCm <= FRONT_EMERGENCY_STOP_CM;
   if (recoverableNow() && handleBlocked(d, frontBlocked, now)) return;
   if (frontBlocked) {
     stopMotion();

@@ -60,3 +60,8 @@ int steerFromRoll(float rollDeg, float gain, float deadbandDeg, int maxSteer) {
   const int rounded = (int)(steer + (steer >= 0.0f ? 0.5f : -0.5f));
   return rounded > maxSteer ? maxSteer : (rounded < -maxSteer ? -maxSteer : rounded);
 }
+
+int addAwaySteer(int cmd, int away) {
+  if (away <= 0) return cmd;
+  return cmd > away ? cmd : away;
+}
