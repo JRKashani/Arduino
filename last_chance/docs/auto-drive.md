@@ -118,7 +118,17 @@ side counted as 45. The front-right sensor adds left steer as in Stage 3. It sto
 only after 3 s with neither side. The funnel exit counts only after L + R has been at
 or under 70 cm, because the wide mouth also loses the left laser.
 
-## 10. Wadi
+## 10. Reverse recovery
+
+Stage 3, and Stage 2 while centering, recover instead of freezing. The trigger is the
+front stop, or front-right at or under 10 cm, held for 0.2 s; the front stop stays off
+during a corner, but front-right still counts. The robot backs up about 13 cm with no
+rear sensor, rotates about 30 degrees, and resumes: left when front-right was the
+close one, otherwise toward the side with more room. After 3 tries, cleared by 20 s
+without one, the stage stops. Constants are `RECOVERY_*` in `src/DEFINE.h`. Stages 1,
+4 and 5 do not use it.
+
+## 11. Wadi
 
 The lasers see over the wadi sides, so Stage 4 runs on roll. Stage 3 hands over when
 the roll, low-passed at 0.4 s, holds 6 degrees for 0.3 s. Key 4 starts it directly.

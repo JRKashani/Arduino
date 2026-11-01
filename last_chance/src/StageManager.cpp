@@ -5,10 +5,13 @@
 #include "SensorsCapsule.h"
 #include "WadiStage.h"
 #include <Control.h>
+#include <Recovery.h>
 
 namespace {
 Stage current = STAGE_NONE;
 bool emergencyLatched = false;
+Recovery recovery({RECOVERY_HOLD_MS, RECOVERY_BACK_MS, RECOVERY_TURN_MS,
+                   RECOVERY_WINDOW_MS, RECOVERY_MAX_TRIES});
 
 enum class EntryMode : uint8_t {
   Approach, Settling, ChooseDirection, Turning, SeekEquality,
@@ -556,10 +559,55 @@ void runWallFollow(const SensorData &d) {
     Serial.print(F(" pd=")); Serial.print(pdCmd);
     Serial.print(F(" crn=")); Serial.println(cornerAway));
 }
+
+// Stage 2 only while centering: its timed turns must not be interrupted.
+bool recoverableNow() {
+  if (current == STAGE_FUNNEL) return entryMode == EntryMode::CenterDrive;
+  return current == STAGE_WALL && wallMode != WallMode::Done;
+}
+
+void resumeAfterRecovery() {
+  Serial.println(F("RECOVERY done -> resume stage"));
+  if (current == STAGE_WALL) {
+    resetWallStage();
+  } else {
+    funnelExitPending = false;
+    resetCenterDrive();
+  }
+}
+
+void runRecovery(unsigned long now) {
+  const RecoveryPhase phase = recovery.phase(now);
+  if (phase == RecoveryPhase::Idle) { stopMotion(); resumeAfterRecovery(); return; }
+  if (phase == RecoveryPhase::Backing) { driveContinuous(-RECOVERY_SPEED, 0); return; }
+  driveContinuous(0, recovery.turnLeft() ? RECOVERY_TURN_STEER : -RECOVERY_TURN_STEER);
+}
+
+void beginRecovery(const SensorData &d, bool diagBlocked, unsigned long now) {
+  const bool left = diagBlocked || cappedSideCm(d.leftWallValid, d.leftWallCm) >=
+                                   cappedSideCm(d.rightWallValid, d.rightWallCm);
+  if (!recovery.begin(left, now)) {
+    Serial.println(F("RECOVERY tries used up -> STOP"));
+    stopStage();
+    return;
+  }
+  Serial.print(F("RECOVERY try ")); Serial.print(recovery.tries());
+  Serial.println(left ? F(": back, then LEFT") : F(": back, then RIGHT"));
+}
+
+// True while something is in the way. Stops at once, reverses if it stays.
+bool handleBlocked(const SensorData &d, bool frontBlocked, unsigned long now) {
+  const bool diagBlocked = d.rightDiagValid && d.rightDiagCm <= RECOVERY_DIAG_CM;
+  const bool blocked = frontBlocked || diagBlocked;
+  if (recovery.blockedConfirmed(blocked, now)) beginRecovery(d, diagBlocked, now);
+  else if (blocked) stopMotion();
+  return blocked;
+}
 } // namespace
 
 void startStage(uint8_t stage) {
   stopMotion();
+  recovery.reset();
   setStageSensorLogging(stage == STAGE_OPEN || stage == STAGE_FUNNEL);
   emergencyLatched = false;
   if (stage == STAGE_OPEN) {
@@ -603,6 +651,7 @@ void stopStage() {
   current = STAGE_NONE;
   setStageSensorLogging(false);
   emergencyLatched = false;
+  recovery.reset();
   resetWallStage();
   stopMotion();
 }
@@ -613,6 +662,8 @@ uint8_t currentStage() { return static_cast<uint8_t>(current); }
 void runStageManager() {
   if (current == STAGE_NONE) return;
   const SensorData &d = latestSensorData();
+  const unsigned long now = millis();
+  if (recovery.active()) { runRecovery(now); return; }
 
   // Safety override: stop if something is close ahead. Latched so we report it
   // once and stay stopped until the path clears.
@@ -622,7 +673,9 @@ void runStageManager() {
       : d.frontCm;
   // A corner pivots clear of the wall on the spot, so it must not freeze here.
   const bool cornering = current == STAGE_WALL && wallMode == WallMode::Corner;
-  if (!cornering && d.frontValid && safetyFrontCm <= FRONT_EMERGENCY_STOP_CM) {
+  const bool frontBlocked = !cornering && d.frontValid && safetyFrontCm <= FRONT_EMERGENCY_STOP_CM;
+  if (recoverableNow() && handleBlocked(d, frontBlocked, now)) return;
+  if (frontBlocked) {
     stopMotion();
     // A cancelled timed turn cannot be resumed or counted as a completed turn.
     if (entryStage) {

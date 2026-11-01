@@ -171,6 +171,16 @@ const unsigned long STAGE_LOG_INTERVAL_MS = 250UL;
 constexpr float FRONT_EMERGENCY_STOP_CM = 20.0;
 const float FRONT_EMERGENCY_CLEAR_CM = 30.0;
 
+// Reverse recovery, Stages 2 and 3 only.
+const float RECOVERY_DIAG_CM = 10.0f;            // front-right this close also counts
+const unsigned long RECOVERY_HOLD_MS = 200UL;    // one bad reading must not start it
+const int RECOVERY_SPEED = 45;
+const unsigned long RECOVERY_BACK_MS = 1200UL;   // about 13 cm; no rear sensor
+const int RECOVERY_TURN_STEER = 20;              // rotates on the spot at speed 0
+const unsigned long RECOVERY_TURN_MS = 900UL;    // about 30 deg
+const unsigned long RECOVERY_WINDOW_MS = 20000UL; // quiet this long clears the tries
+const int RECOVERY_MAX_TRIES = 3;
+
 // Manual drive logger (env:manual_drive): PC-led driving while recording.
 const int MANUAL_MAX_SPEED = 120;                // |speed| accepted from the PC
 const int MANUAL_MAX_STEER = 80;                 // |steer| accepted from the PC

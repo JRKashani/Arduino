@@ -1,5 +1,6 @@
 #include <unity.h>
 #include "Control.h"
+#include "Recovery.h"
 
 // --- PD tests: kp 0.08, kd 0.05, maxOutput 30, deadband 15 mm ---
 
@@ -94,6 +95,53 @@ void test_roll_steer_follows_roll_inside_limits() {
   TEST_ASSERT_EQUAL_INT(-18, steerFromRoll(-30.0f, 1.0f, 2.0f, 18));
 }
 
+const RecoveryConfig kRecovery = {200, 1000, 900, 20000, 3};
+
+void test_recovery_needs_held_block() {
+  Recovery r(kRecovery);
+  TEST_ASSERT_FALSE(r.blockedConfirmed(true, 1000));
+  TEST_ASSERT_FALSE(r.blockedConfirmed(true, 1199));
+  TEST_ASSERT_FALSE(r.blockedConfirmed(false, 1200));
+  TEST_ASSERT_FALSE(r.blockedConfirmed(true, 1300));
+  TEST_ASSERT_TRUE(r.blockedConfirmed(true, 1500));
+}
+
+void test_recovery_phases_in_order() {
+  Recovery r(kRecovery);
+  TEST_ASSERT_TRUE(r.begin(true, 1000));
+  TEST_ASSERT_TRUE(r.turnLeft());
+  TEST_ASSERT_TRUE(r.phase(1500) == RecoveryPhase::Backing);
+  TEST_ASSERT_TRUE(r.phase(2000) == RecoveryPhase::Turning);
+  TEST_ASSERT_TRUE(r.phase(2899) == RecoveryPhase::Turning);
+  TEST_ASSERT_TRUE(r.phase(2900) == RecoveryPhase::Idle);
+  TEST_ASSERT_FALSE(r.active());
+}
+
+void finishRecovery(Recovery &r, unsigned long start) {
+  r.begin(false, start);
+  r.phase(start + 1000);
+  r.phase(start + 1900);
+}
+
+void test_recovery_limits_tries() {
+  Recovery r(kRecovery);
+  finishRecovery(r, 1000);
+  finishRecovery(r, 4000);
+  finishRecovery(r, 7000);
+  TEST_ASSERT_EQUAL_INT(3, r.tries());
+  TEST_ASSERT_FALSE(r.begin(true, 9000));
+  TEST_ASSERT_FALSE(r.active());
+}
+
+void test_recovery_quiet_gap_clears_tries() {
+  Recovery r(kRecovery);
+  finishRecovery(r, 1000);
+  finishRecovery(r, 4000);
+  finishRecovery(r, 7000);
+  TEST_ASSERT_TRUE(r.begin(true, 8900 + 20000));
+  TEST_ASSERT_EQUAL_INT(1, r.tries());
+}
+
 void test_gain_scale_limits(void) {
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, speedGainScale(200, 50, 0.5f, 1.5f));
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.5f, speedGainScale(20, 50, 0.5f, 1.5f));
@@ -119,5 +167,9 @@ int main(int, char **) {
   RUN_TEST(test_gain_scale_follows_speed);
   RUN_TEST(test_gain_scale_limits);
   RUN_TEST(test_roll_steer_follows_roll_inside_limits);
+  RUN_TEST(test_recovery_needs_held_block);
+  RUN_TEST(test_recovery_phases_in_order);
+  RUN_TEST(test_recovery_limits_tries);
+  RUN_TEST(test_recovery_quiet_gap_clears_tries);
   return UNITY_END();
 }
