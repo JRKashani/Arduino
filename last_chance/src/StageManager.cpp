@@ -29,6 +29,7 @@ bool funnelNarrowSeen = false;
 float approachLastFrontCm = 0.0f;
 float matchSideCm = 0.0f;
 bool matchSideSet = false;
+bool entryDiagStop = false; // the approach ended on the front-right sensor
 unsigned long approachLastValidMs = 0;
 bool centerRateInit = false;
 float centerPrevErrorCm = 0.0f;
@@ -253,6 +254,7 @@ void runEntryStages(const SensorData &d) {
       return;
     }
     logEntryDecision(F("STOP; target reached; prepare side comparison"));
+    entryDiagStop = closeDiag;
     settleEntryReadings(EntryMode::ChooseDirection);
     Serial.print(F("ENTRY wall reached at ")); Serial.print(frontCm, 1);
     Serial.println(F("cm -> compare sides"));
@@ -268,7 +270,7 @@ void runEntryStages(const SensorData &d) {
       return;
     }
     // A close front-right surface means the wall runs that way: never turn into it.
-    const bool leftCloser = diagClose(d) || !d.rightWallValid ||
+    const bool leftCloser = entryDiagStop || diagClose(d) || !d.rightWallValid ||
         (d.leftWallValid && d.leftWallCm < d.rightWallCm);
     entryFirstTurn = leftCloser ? TurnDirection::Left : TurnDirection::Right;
     Serial.print(F("ENTRY L=")); Serial.print(d.leftWallCm, 1);
@@ -617,9 +619,10 @@ void runRecovery(unsigned long now) {
   driveContinuous(0, recovery.turnLeft() ? RECOVERY_TURN_STEER : -RECOVERY_TURN_STEER);
 }
 
-void beginRecovery(const SensorData &d, bool diagBlocked, unsigned long now) {
-  const bool left = diagBlocked || cappedSideCm(d.leftWallValid, d.leftWallCm) >=
-                                   cappedSideCm(d.rightWallValid, d.rightWallCm);
+void beginRecovery(const SensorData &d, bool diagBlocked, bool leftBlocked, unsigned long now) {
+  const bool left = !leftBlocked &&
+      (diagBlocked || cappedSideCm(d.leftWallValid, d.leftWallCm) >=
+                      cappedSideCm(d.rightWallValid, d.rightWallCm));
   if (!recovery.begin(left, now)) {
     Serial.println(F("RECOVERY tries used up -> STOP"));
     stopStage();
@@ -632,8 +635,9 @@ void beginRecovery(const SensorData &d, bool diagBlocked, unsigned long now) {
 // True while something is in the way. Stops at once, reverses if it stays.
 bool handleBlocked(const SensorData &d, bool frontBlocked, unsigned long now) {
   const bool diagBlocked = d.rightDiagValid && d.rightDiagCm <= RECOVERY_DIAG_CM;
-  const bool blocked = frontBlocked || diagBlocked;
-  if (recovery.blockedConfirmed(blocked, now)) beginRecovery(d, diagBlocked, now);
+  const bool leftBlocked = d.leftWallValid && d.leftWallCm <= RECOVERY_LEFT_CM;
+  const bool blocked = frontBlocked || diagBlocked || leftBlocked;
+  if (recovery.blockedConfirmed(blocked, now)) beginRecovery(d, diagBlocked, leftBlocked, now);
   else if (blocked) stopMotion();
   return blocked;
 }
@@ -647,6 +651,7 @@ void startStage(uint8_t stage) {
   if (stage == STAGE_OPEN) {
     current = STAGE_OPEN;
     entryMode = EntryMode::Approach;
+    entryDiagStop = false;
     funnelNarrowSeen = false;
     approachLastFrontCm = STAGE1_BLIND_MIN_FRONT_CM;
     approachLastValidMs = millis();

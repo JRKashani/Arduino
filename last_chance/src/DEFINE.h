@@ -95,19 +95,19 @@ constexpr uint8_t ENTRY_TURN_CALIBRATION_INDEX = 5;
 const float STAGE1_EQUAL_TOLERANCE_CM = 2.0f;
 // Stage 2: 45-degree alignment and discrete funnel centering.
 const int STAGE2_DRIVE_PWM = 50;
-const int STAGE2_MIN_PWM = 40;                    // while steering hard
+const int STAGE2_MIN_PWM = 30;                    // while steering hard
 const float STAGE2_CENTER_KP = 0.5f;             // steer per cm of L - R
-const float STAGE2_CENTER_KD = 1.0f;             // steer per cm/s of L - R
+const float STAGE2_CENTER_KD = 2.5f;             // steer per cm/s of L - R; replay turned right 1.5 s sooner
 const float STAGE2_RATE_MAX_CMPS = 30.0f;
 const float STAGE2_DEADBAND_CM = 1.0f;
-const int STAGE2_MAX_STEER = 15;                 // manual runs stayed within 15
+const int STAGE2_MAX_STEER = 25;                 // as Stage 3; 15 turned too wide
 const float STAGE2_NARROW_WIDTH_CM = 70.0f;      // L + R: the wide mouth is past
 const float STAGE2_SIDE_CAP_CM = 45.0f;          // farther or no return counts as this
 const unsigned long STAGE2_BLIND_MAX_MS = 3000UL; // straight with neither side, then stop
 const float ENTRY_TURN_SCALE = 0.8f;             // timed turns overshot by about 25%, estimated from logs
 const float STAGE1_SIDE_KP = 1.0f;               // steer per cm off the side distance
 const float STAGE1_SIDE_KD = 3.0f;               // steer per cm/s, as Stage 3
-const int STAGE1_BLIND_PWM = 45;                 // approach with no front echo
+const int STAGE1_BLIND_PWM = MOTION_PWM;                 // approach with no front echo
 const float STAGE1_BLIND_MIN_FRONT_CM = 60.0f;   // last range must be at least this
 const unsigned long STAGE1_BLIND_MAX_MS = 5000UL;
 const unsigned long STAGE1_MATCH_BLIND_MS = 2000UL; // same, while matching front to side
@@ -176,6 +176,7 @@ const float FRONT_EMERGENCY_CLEAR_CM = 30.0;
 
 // Reverse recovery, Stages 2 and 3 only.
 const float RECOVERY_DIAG_CM = 10.0f;            // front-right this close also counts
+const float RECOVERY_LEFT_CM = 12.0f;            // left this close too: no sensor looks ahead-left
 const unsigned long RECOVERY_HOLD_MS = 200UL;    // one bad reading must not start it
 const int RECOVERY_SPEED = 45;
 const unsigned long RECOVERY_BACK_MS = 1200UL;   // about 13 cm; no rear sensor

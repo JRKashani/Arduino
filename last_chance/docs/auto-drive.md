@@ -108,7 +108,7 @@ out for up to 0.7 s, and turning right there aims the robot at the next wall.
 ## 9. Entry stages
 
 A missing reading means open space, not an error. Stage 1 keeps driving when the
-ultrasonic gives no echo, at PWM 45, as long as the last range was at least 60 cm,
+ultrasonic gives no echo, at the same PWM, as long as the last range was at least 60 cm,
 for up to 5 s. Front-right at or under 18 cm also ends a drive, because the
 ultrasonic misses angled walls. The turn goes toward the side that has a reading, or
 the closer one if both do, and always left when front-right is close. Timed turns are
@@ -124,10 +124,11 @@ or under 70 cm, because the wide mouth also loses the left laser.
 ## 10. Reverse recovery
 
 Stage 3, and Stage 2 while centering, recover instead of freezing. The trigger is the
-front stop, or front-right at or under 10 cm, held for 0.2 s; the front stop stays off
-during a corner, but front-right still counts. The robot backs up about 13 cm with no
-rear sensor, rotates about 30 degrees, and resumes: left when front-right was the
-close one, otherwise toward the side with more room. After 3 tries, cleared by 20 s
+front stop, front-right at or under 10 cm, or left at or under 12 cm, held for 0.2 s;
+the front stop stays off during a corner, but the other two still count. The robot
+backs up about 13 cm with no rear sensor, rotates about 30 degrees, and resumes: right
+when left was close, left when front-right was close, otherwise toward the side with
+more room. After 3 tries, cleared by 20 s
 without one, the stage stops. Constants are `RECOVERY_*` in `src/DEFINE.h`. Stages 1,
 4 and 5 do not use it.
 
