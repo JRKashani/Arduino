@@ -102,12 +102,14 @@ const float STAGE2_RATE_MAX_CMPS = 30.0f;
 const float STAGE2_DEADBAND_CM = 1.0f;
 const int STAGE2_MAX_STEER = 15;                 // manual runs stayed within 15
 const float STAGE2_NARROW_WIDTH_CM = 70.0f;      // L + R: the wide mouth is past
-const unsigned long STAGE2_INVALID_HOLD_MS = 400UL;
+const float STAGE2_SIDE_CAP_CM = 45.0f;          // farther or no return counts as this
+const unsigned long STAGE2_BLIND_MAX_MS = 3000UL; // straight with neither side, then stop
 const float ENTRY_TURN_SCALE = 0.8f;             // timed turns overshot by about 25%, estimated from logs
 const int STAGE1_BLIND_PWM = 45;                 // approach with no front echo
 const float STAGE1_BLIND_MIN_FRONT_CM = 60.0f;   // last range must be at least this
 const unsigned long STAGE1_BLIND_MAX_MS = 5000UL;
-const float STAGE1_BLIND_DIAG_CM = 25.0f;        // front-right closer than this stops it
+const unsigned long STAGE1_MATCH_BLIND_MS = 2000UL; // same, while matching front to side
+const float STAGE1_DIAG_STOP_CM = 18.0f;         // front-right this close also ends a drive
 // Funnel exit: left laser invalid this long with the right laser valid (8 manual runs).
 const unsigned long FUNNEL_EXIT_CONFIRM_MS = 500UL;
 const unsigned long ENTRY_MEASURE_SETTLE_MS = 700UL; // refill five front samples

@@ -120,10 +120,19 @@ void handOffToWallFollow() {
 
 // The ultrasonic drops out at long range, so a far wall must not stall the
 // approach. Close to the last range, or for long, losing it still means stop.
-bool approachBlindOk(const SensorData &d) {
+bool approachBlindOk() {
   return approachLastFrontCm >= STAGE1_BLIND_MIN_FRONT_CM &&
-         millis() - approachLastValidMs < STAGE1_BLIND_MAX_MS &&
-         !(d.rightDiagValid && d.rightDiagCm <= STAGE1_BLIND_DIAG_CM);
+         millis() - approachLastValidMs < STAGE1_BLIND_MAX_MS;
+}
+
+// The ultrasonic misses angled walls that the front-right sensor still sees.
+bool diagClose(const SensorData &d) {
+  return d.rightDiagValid && d.rightDiagCm <= STAGE1_DIAG_STOP_CM;
+}
+
+// A laser with no return is looking at open space or a glancing wall.
+float cappedSideCm(bool valid, float cm) {
+  return valid ? min(cm, STAGE2_SIDE_CAP_CM) : STAGE2_SIDE_CAP_CM;
 }
 
 void updateCenterRate(float errorCm, unsigned long now) {
@@ -142,24 +151,25 @@ void updateCenterRate(float errorCm, unsigned long now) {
   }
 }
 
-// One dropped side reading keeps the last command; a longer gap stops.
-void holdOrStopCenter(unsigned long now) {
-  if (now - centerLastValidMs < STAGE2_INVALID_HOLD_MS) return;
-  logEntryDecision(F("STOP; side reading lost"));
-  stopMotion();
-}
-
 // Stage 2: steer on L - R while moving. Positive means nearer the right wall,
 // and positive steer goes left. The front range plays no part in centering.
 void runCenterDrive(const SensorData &d) {
   if (funnelExitConfirmed(d)) { handOffToWallFollow(); return; }
   const unsigned long now = millis();
-  if (!d.leftWallValid || !d.rightWallValid) { holdOrStopCenter(now); return; }
-  centerLastValidMs = now;
-  const float errorCm = d.leftWallCm - d.rightWallCm;
+  if (d.leftWallValid || d.rightWallValid) centerLastValidMs = now;
+  if (now - centerLastValidMs >= STAGE2_BLIND_MAX_MS) {
+    logEntryDecision(F("STOP; both side readings lost"));
+    stopMotion();
+    return;
+  }
+  const float errorCm = cappedSideCm(d.leftWallValid, d.leftWallCm) -
+                        cappedSideCm(d.rightWallValid, d.rightWallCm);
   updateCenterRate(errorCm, now);
-  const int target = steerFromPD(errorCm, centerRateFilt, STAGE2_CENTER_KP, STAGE2_CENTER_KD,
-                                 STAGE2_MAX_STEER, STAGE2_DEADBAND_CM);
+  const int pd = steerFromPD(errorCm, centerRateFilt, STAGE2_CENTER_KP, STAGE2_CENTER_KD,
+                             STAGE2_MAX_STEER, STAGE2_DEADBAND_CM);
+  const int away = d.rightDiagValid
+      ? rampByProximity(d.rightDiagCm, CORNER_R45_START_CM, CORNER_R45_FULL_CM, STAGE2_MAX_STEER) : 0;
+  const int target = max(pd, away);
   centerSteerCmd = slewLimit(centerSteerCmd, target, WALL_FOLLOW_STEER_SLEW_PER_S,
                              (now - centerSteerMs) / 1000.0f);
   centerSteerMs = now;
@@ -185,9 +195,9 @@ void runEntryStages(const SensorData &d) {
     return;
   }
   if (entryMode == EntryMode::Approach) {
-    // No trustworthy front range means no forward motion.
-    if (!d.frontValid) {
-      if (approachBlindOk(d)) {
+    const bool closeDiag = diagClose(d);
+    if (!d.frontValid && !closeDiag) {
+      if (approachBlindOk()) {
         logEntryDecision(F("DRIVE_FORWARD; front blind, last range far"));
         driveContinuous(STAGE1_BLIND_PWM, 0, MOTION_STRAIGHT_BIAS);
         return;
@@ -195,14 +205,16 @@ void runEntryStages(const SensorData &d) {
       logEntryDecision(F("STOP; invalid front reading"));
       stopMotion(); return;
     }
-    approachLastFrontCm = d.frontCm;
-    approachLastValidMs = millis();
+    if (d.frontValid) {
+      approachLastFrontCm = d.frontCm;
+      approachLastValidMs = millis();
+    }
     // Use the current calibrated sample too: the median can lag while closing.
-    const float frontCm = min(d.frontCm,
-        d.frontRawCm + ULTRASONIC_FRONT_FORWARD_OFFSET_CM);
+    const float frontCm = d.frontValid
+        ? min(d.frontCm, d.frontRawCm + ULTRASONIC_FRONT_FORWARD_OFFSET_CM) : 0.0f;
     Serial.print(F("ENTRY approach front_used_cm=")); Serial.print(frontCm, 1);
     Serial.print(F(" target_cm=")); Serial.println(STAGE1_WALL_TARGET_CM, 1);
-    if (frontCm > STAGE1_WALL_TARGET_CM) {
+    if (frontCm > STAGE1_WALL_TARGET_CM && !closeDiag) {
       logEntryDecision(F("DRIVE_FORWARD; front greater than target"));
       driveContinuous(STAGE1_APPROACH_PWM, 0, MOTION_STRAIGHT_BIAS);
       return;
@@ -216,17 +228,14 @@ void runEntryStages(const SensorData &d) {
 
   if (entryMode == EntryMode::ChooseDirection) {
     stopMotion();
-    // Invalid or equal readings cannot identify the closer side. Stay stopped.
-    if (!d.leftWallValid || !d.rightWallValid) {
-      logEntryDecision(F("STOP; invalid side reading"));
+    // A side with no return is the far one. Nothing on either side cannot pick.
+    if (!d.leftWallValid && !d.rightWallValid) {
+      logEntryDecision(F("STOP; no side reading"));
       return;
     }
-    if (d.leftWallCm == d.rightWallCm) {
-      logEntryDecision(F("STOP; sides equal; turn direction unknown"));
-      return;
-    }
-    entryFirstTurn = d.leftWallCm < d.rightWallCm
-        ? TurnDirection::Left : TurnDirection::Right;
+    const bool leftCloser = !d.rightWallValid ||
+        (d.leftWallValid && d.leftWallCm < d.rightWallCm);
+    entryFirstTurn = leftCloser ? TurnDirection::Left : TurnDirection::Right;
     Serial.print(F("ENTRY L=")); Serial.print(d.leftWallCm, 1);
     Serial.print(F("cm R=")); Serial.print(d.rightWallCm, 1);
     Serial.println(entryFirstTurn == TurnDirection::Left
@@ -241,10 +250,21 @@ void runEntryStages(const SensorData &d) {
         ? d.rightWallValid : d.leftWallValid;
     const float sideCm = entryFirstTurn == TurnDirection::Left
         ? d.rightWallCm : d.leftWallCm;
-    if (!d.frontValid || !sideValid) {
-      logEntryDecision(F("STOP; invalid front or original-wall side reading"));
+    if (!sideValid) {
+      logEntryDecision(F("STOP; invalid original-wall side reading"));
       stopMotion(); return;
     }
+    if (!d.frontValid) {
+      if (millis() - approachLastValidMs < STAGE1_MATCH_BLIND_MS && !diagClose(d)) {
+        logEntryDecision(F("DRIVE_FORWARD; front blind during match"));
+        driveContinuous(STAGE1_BLIND_PWM, 0, MOTION_STRAIGHT_BIAS);
+      } else {
+        logEntryDecision(F("STOP; front blind too long"));
+        stopMotion();
+      }
+      return;
+    }
+    approachLastValidMs = millis();
     const float frontCm = min(d.frontCm,
         d.frontRawCm + ULTRASONIC_FRONT_FORWARD_OFFSET_CM);
     Serial.print(F("ENTRY match front=")); Serial.print(frontCm, 1);
@@ -285,6 +305,7 @@ void runEntryStages(const SensorData &d) {
   switch (entryMode) {
     case EntryMode::Turning:
       entryMatchInitialized = false;
+      approachLastValidMs = millis();
       settleEntryReadings(EntryMode::SeekEquality);
       break;
     case EntryMode::Align45:

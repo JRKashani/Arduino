@@ -107,11 +107,16 @@ out for up to 0.7 s, and turning right there aims the robot at the next wall.
 
 ## 9. Entry stages
 
-Stage 1 keeps driving when the ultrasonic gives no echo, at PWM 45, as long as the
-last range was at least 60 cm, for up to 5 s, and front-right is over 25 cm. Timed
-turns are scaled by `ENTRY_TURN_SCALE`. Stage 2 steers continuously on L - R and does
-not use the front range for centering. The funnel exit counts only after L + R has
-been at or under 70 cm, because the wide mouth also loses the left laser.
+A missing reading means open space, not an error. Stage 1 keeps driving when the
+ultrasonic gives no echo, at PWM 45, as long as the last range was at least 60 cm,
+for up to 5 s. Front-right at or under 18 cm also ends a drive, because the
+ultrasonic misses angled walls. The turn goes toward the side that has a reading, or
+the closer one if both do. Timed turns are scaled by `ENTRY_TURN_SCALE`.
+
+Stage 2 steers continuously on L - R, with each side capped at 45 cm and a missing
+side counted as 45. The front-right sensor adds left steer as in Stage 3. It stops
+only after 3 s with neither side. The funnel exit counts only after L + R has been at
+or under 70 cm, because the wide mouth also loses the left laser.
 
 ## 10. Wadi
 
