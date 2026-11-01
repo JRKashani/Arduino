@@ -54,13 +54,13 @@ def output_dir(args):
 def summarize(args):
     from summary import print_table, write_summaries
     out = output_dir(args)
-    print_table(write_summaries(args.sessions, out))
+    print_table(write_summaries(args.sessions, out, args.full_only))
     print(f"\nWritten: {out}")
 
 
 def plot(args):
     from plot_runs import plot_sessions
-    for path in plot_sessions(args.sessions, output_dir(args)):
+    for path in plot_sessions(args.sessions, output_dir(args), args.full_only):
         print("Written:", path)
 
 
@@ -84,6 +84,8 @@ def parser():
         cmd = sub.add_parser(name, help=text)
         cmd.add_argument("sessions", nargs="+", help="Session folders (combined)")
         cmd.add_argument("--output", help="Output folder (default: <first session>/analysis/<UTC>)")
+        cmd.add_argument("--full-only", action="store_true",
+                         help="Use only runs that went through segments 1..5 in order")
         cmd.set_defaults(func=func)
     return p
 

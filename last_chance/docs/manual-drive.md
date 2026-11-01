@@ -111,6 +111,9 @@ Combine any number of sessions:
 - `plot` writes one PNG per run: distances, roll/pitch and the command over
   time, with the labelled segments shaded.
 
+Add `--full-only` to either command to use only runs that went through segments
+1 to 5 in order; partial and unlabelled runs are skipped.
+
 Output goes to `<first session>/analysis/<UTC time>/` unless `--output` is given.
 
 ## 5. Notes

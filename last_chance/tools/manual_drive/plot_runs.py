@@ -46,14 +46,14 @@ def plot_run(plt, rows, title, path):
     plt.close(fig)
 
 
-def plot_sessions(session_dirs, output):
+def plot_sessions(session_dirs, output, full_only=False):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     written = []
-    for (session, run), rows in group(load_rows(session_dirs), ("session", "run")).items():
+    for (session, run), rows in group(load_rows(session_dirs, full_only), ("session", "run")).items():
         path = output / f"{session}-run{run}.png"
         plot_run(plt, rows, f"session {session}, run {run}", path)
         written.append(path)

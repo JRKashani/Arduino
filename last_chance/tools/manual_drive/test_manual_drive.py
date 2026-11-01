@@ -215,6 +215,16 @@ class SummaryTests(TempSession):
         self.assertEqual(left["2"]["max"], 50.0)
         self.assertTrue((self.session.path / "out" / "by-run.csv").exists())
 
+    def test_full_only_drops_partial_runs(self):
+        self.session.open_samples(FIELDS)
+        for i, seg in enumerate((1, 2, 3, 4, 5)):
+            self.session.sample(1, seg, protocol.parse_sample(s_line(t=i, l_cm=30.0), FIELDS))
+        self.session.sample(2, 1, protocol.parse_sample(s_line(t=9, l_cm=99.0), FIELDS))
+        self.session.samples_file.flush()
+        table = write_summaries([self.session.path], self.session.path / "out", full_only=True)
+        left = {r["segment"]: r for r in table if r["channel"] == "l_cm"}
+        self.assertEqual(left["1"]["max"], 30.0)
+
     def test_plot_writes_png(self):
         from plot_runs import plot_sessions
         self.session.open_samples(FIELDS)

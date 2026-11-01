@@ -12,9 +12,10 @@ from protocol import DISTANCES
 CHANNELS = {**DISTANCES, "roll_deg": "imu_ok", "pitch_deg": "imu_ok",
             "ldr_l": None, "ldr_r": None}
 STAT_FIELDS = ("n", "valid_pct", "mean", "std", "min", "p10", "median", "p90", "max")
+FULL_ORDER = ["1", "2", "3", "4", "5"]
 
 
-def load_rows(session_dirs):
+def load_rows(session_dirs, full_only=False):
     rows = []
     for directory in session_dirs:
         path = Path(directory) / "samples.csv"
@@ -22,7 +23,19 @@ def load_rows(session_dirs):
             for row in csv.DictReader(handle):
                 row["session"] = Path(directory).name
                 rows.append(row)
-    return rows
+    return only_full_runs(rows) if full_only else rows
+
+
+def segment_order(rows):
+    """Labelled segments of one run, in the order they were first entered."""
+    return list(dict.fromkeys(r["segment"] for r in rows if r["segment"] != "0"))
+
+
+def only_full_runs(rows):
+    """Keep runs that went through segments 1..5 in order."""
+    runs = group(rows, ("session", "run"))
+    full = {key for key, members in runs.items() if segment_order(members) == FULL_ORDER}
+    return [r for r in rows if (r["session"], r["run"]) in full]
 
 
 def percentile(sorted_values, fraction):
@@ -72,10 +85,10 @@ def write_table(path, table, keys):
         writer.writerows(table)
 
 
-def write_summaries(session_dirs, output):
-    rows = load_rows(session_dirs)
+def write_summaries(session_dirs, output, full_only=False):
+    rows = load_rows(session_dirs, full_only)
     if not rows:
-        raise ValueError("No samples in the given sessions")
+        raise ValueError("No matching samples in the given sessions")
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     by_segment = summarize(rows, ("segment",))
