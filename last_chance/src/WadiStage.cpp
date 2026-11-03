@@ -7,6 +7,7 @@
 
 namespace {
 float rollFiltDeg = 0.0f;
+float pitchFiltDeg = 0.0f;
 unsigned long rollMs = 0;
 unsigned long tiltSinceMs = 0;
 unsigned long flatSinceMs = 0;
@@ -15,17 +16,22 @@ bool tilted = false;
 bool slopeSeen = false; // flat before the first slope is the approach, not the end
 bool crossed = false;
 
-// Bumps swing roll by several degrees; a slope holds it.
+// Bumps swing the angles by several degrees; a slope holds them.
 void updateRoll(unsigned long now) {
   const ADXL335Reading &imu = latestImuReading();
   const float alpha = min(1.0f, (now - rollMs) / 1000.0f / WADI_ROLL_TAU_S);
   rollMs = now;
-  if (imu.valid) rollFiltDeg += alpha * (imu.robotRollDeg - rollFiltDeg);
+  if (!imu.valid) return;
+  rollFiltDeg += alpha * (imu.robotRollDeg - rollFiltDeg);
+  pitchFiltDeg += alpha * (imu.robotPitchDeg - pitchFiltDeg);
 }
+
+// The robot meets the wadi nose first, so pitch shows it before roll does.
+float tiltDeg() { return max(fabs(rollFiltDeg), fabs(pitchFiltDeg)); }
 
 bool wadiFinished(unsigned long now) {
   if (!slopeSeen) return now - wadiStartMs >= WADI_APPROACH_MAX_MS;
-  if (fabs(rollFiltDeg) >= TILT_TOLERANCE_DEG) flatSinceMs = now;
+  if (tiltDeg() >= TILT_TOLERANCE_DEG) flatSinceMs = now;
   return now - flatSinceMs >= FLAT_DURATION_REQUIRED_MS ||
          now - wadiStartMs >= WADI_TIMEOUT_MS;
 }
@@ -33,13 +39,14 @@ bool wadiFinished(unsigned long now) {
 
 void resetWadiTilt() {
   rollFiltDeg = 0.0f;
+  pitchFiltDeg = 0.0f;
   rollMs = millis();
   tilted = false;
 }
 
 bool wadiTiltConfirmed(unsigned long now) {
   updateRoll(now);
-  const bool tiltedNow = fabs(rollFiltDeg) >= WADI_ENTRY_TILT_DEG;
+  const bool tiltedNow = tiltDeg() >= WADI_ENTRY_TILT_DEG;
   if (tiltedNow && !tilted) tiltSinceMs = now;
   tilted = tiltedNow;
   return tilted && now - tiltSinceMs >= WADI_TILT_CONFIRM_MS;
@@ -57,7 +64,7 @@ bool wadiCrossed() { return crossed; }
 
 bool runWadi(unsigned long now) {
   updateRoll(now);
-  if (!slopeSeen && fabs(rollFiltDeg) >= WADI_ENTRY_TILT_DEG) {
+  if (!slopeSeen && tiltDeg() >= WADI_ENTRY_TILT_DEG) {
     slopeSeen = true;
     flatSinceMs = now;
     Serial.println(F("WADI4 first slope"));

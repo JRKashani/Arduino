@@ -2,10 +2,10 @@
 
 Short state for the next agent session. Update in place. Long human doc: `HANDOFF.md`.
 
-## State (2026-11-01)
+## State (2026-11-03)
 
 - Git root is the parent `Arduino/` folder, not `last_chance/`. Paths from `git ls-files` and the root `.gitignore` are relative to it.
-- Branch `auto-drive` (base `0467bfa`). The auto-drive work is uncommitted: env `auto_drive`, `src/auto_drive/`, `tools/manual_drive/auto_drive.py`, `docs/auto-drive.md`, Stage 2 to 3 hand-off. Host tests pass. This file is also uncommitted.
+- Branch `auto-drive`, committed regularly at the user's request, never pushed. Host tests pass (23).
 - First Stage 3 hardware tests: `auto_sessions/20261101T105226Z` and `20261101T110021Z`. Straight wall following works (median R 29-31 cm for target 30). Out-corners fail.
 
 ## Out-corner work
@@ -41,20 +41,23 @@ Short state for the next agent session. Update in place. Long human doc: `HANDOF
 - Eighth change, user's design (not yet on hardware): corner counting is switched off (`STAGE3_COUNT_CORNERS` false; the code stays). Every wall end runs a wide Corner arc (`CORNER_STEER` 18 to 11, about 30 cm radius; `CORNER_DIAG_TARGET_CM` 30 to 40), and the existing roll check (6 deg for 0.3 s, active in every Stage 3 mode) enters Stage 4. A Corner timeout (8 s with no wall) still stops rather than entering Stage 4.
 - `auto_sessions/20261103T111026Z` (target 15 cm, trim 3): Stage 1 drifted slightly left. Stage 2 turned about 180 deg twice. Stage 3 sat at R 22-30 for a 15 cm target. The user stopped the Stage 3 run about 2 s into the wide Corner (no tilt yet). Key 4 started Stage 4 alone, which found the slope, steered on roll (up to 14 deg, steer 14) and ended on flat; then Stage 5 was refused (not built). Cause of the Stage 3 offset and the Stage 2 U-turn: `CORNER_R45_START_CM` was fixed at 28, but a straight wall at 15 cm reads about 21 on the 45 deg sensor, so the guard pushed left all the time (Stage 2 t=20-22: D 13-19, steer +25 for 1.6 s, L 59 to 173).
 - Ninth change (not yet on hardware): the R45 guard now scales with the target (start target*1.41-3, full start-8; 18/10 at 15 cm). It is shared by Stage 2 and Stage 3. Stage 5 added (`src/LightStage.cpp`): speed 40, steers only when left - right + 190 is beyond +-150 (gain 0.04, max 15; the LDRs are unmatched and the right one saturates near 900), and stops at front 22 cm from center (12 from the nose) or front-right 10, with a 20 s timeout. No recovery and no front stop in Stage 5. Stage 4 now hands over to Stage 5 after 3 s flat following a slope (was stop after 5 s). Manual runs stopped at front about 16 cm from center, closer than this rule.
-- Recovery direction (not yet on hardware): turns opposite to a 1 s low-pass of the forward steer when it is beyond +-5 (`recoverLeft`), then falls back to front-right, then the side with more room. User asked why Stage 2 turned left (a 180) instead of right. In 8 of 11 logged recoveries the robot had just steered left (trend +6 to +15) into the wall, and the room rule still turned left 6 of those 8 times, because the side lasers look past a wall the robot is angled at. The new rule picks right in all 8 and leaves the other 3 unchanged.
+- Recovery direction: right if left <= 12, else left if front-right <= 10, else opposite to a 1 s low-pass of the forward steer when beyond +-5, else the side with more room (`recoverLeft`). The steer-trend rule came from `111026` t=18.8 (steered left into the wall, room rule turned left again). It first ran ahead of the front-right rule, which turned right at the funnel-exit corner (`112727` t=22.1 and 82.2, D 9). Order fixed after that.
+- `auto_sessions/20261103T112345Z`, `112727Z`, `113214Z` (firmware 27d7256): (1) Stage 3 never entered Stage 4. The robot meets the wadi nose first: filtered pitch hits -9 to -10 while roll stays under 5, and in `112345` and `112727` the 8 s Corner timeout (Done) then blocked the tilt check. Filtered pitch >= 6 for 0.3 s fires in every Stage 3 log only at the wadi (7 episodes, 5 sessions). (2) The "180s": in good Stage 2 runs the funnel ends at a wall and the front-right guard turns the robot left about 45-60 deg until L drops and Stage 3 starts. Stage 3 then saw R far (angled) and started an outside Corner at once (`113214` t=36.7: pivot right with front 20; `112727` t=24.3, 84.4), turning back toward the funnel. A steer-integrated heading fence was tried and dropped: good Stage 2 runs already integrate to 40-70 deg. (3) Stage 5 never steered: lit room puts both LDRs at 780-980, L - R + 190 stayed inside +-150, and the mismatch there was about 120, not 190. (4) Stage 1 still drifted a little left at trim 3.
+- Tenth change (not yet on hardware): tilt = max(|roll|, |pitch|) for the Stage 3 hand-over (any wall mode, Done included), Stage 4 first slope and flat end; steering still on roll. Stage 3 counts no wall end until R <= 35 cm or 3 s after each start or recovery (`STAGE3_ACQUIRE_*`), steering a far or missing wall as a +100 mm error meanwhile. Stage 5 pivots right 1.7 s, left 3.4 s, then right until summed LDRs are back within 15% of the swept range from the peak, takes L - R there as the balance, then drives with tolerance 80 (falls back to the 190 offset under 30 counts of contrast); 30 s timeout. `STAGE1_STEER_TRIM` 2.
+- Motor table (`MotorCalibration.h`): pivot and arc turn rate is about 2 deg/s per steer unit at PWM 40-60 (PWM 50 steer 20: 90 deg in 2.2 s). A Corner at steer 11 for its 8 s timeout is about 180 deg.
 - Stage 3 gains now scale by DRIVE_SPEED / speed (0.5-1.5), including W/S trim, via `speedGainScale` and `adjustedSpeed`. Native tests pass (16 of 16).
 - User: after the failing wall end the right side is the wadi edge, then noise around 100 cm. The lasers see over its 10 cm sides (`HANDOFF.md` 2.2), so a far R there may be the end of Stage 3, not a corner. Manual runs entered the wadi from R 12-23 cm with gentle steer and D around 100 cm; auto arrives at R 30 cm and meets D under 25 cm. Likely the robot is offset from the mouth (unproven). The front-right servo may steer away from the wadi. Stage 3 to 4 hand-off does not exist yet.
 - Known weak spot: `110021` t=133-135 shows the right range bottoming out at about 82 cm. `cornerParallel` ignores anything over 50 cm, so a turn that ends that wide keeps turning to the timeout. Raising the limit also needs `rightReadsFar` changed, or Follow re-enters Corner at once.
 
 ## Next
 
-1. User uploads and re-tests stages 1-3. Tune `ENTRY_TURN_SCALE` from a turn test at a square wall, plus `STAGE2_CENTER_*`. Check the false Corner is gone, then let a run reach the wadi. Test trim to exercise gain scaling (not yet run with trim).
-2. Tune `CORNER_*`, then re-test Stage 2 and Stage 1.
-3. In the speed keys, Space then S is the way out of a front safety hold.
+1. User runs full auto (key 1) with voice notes. Check in `serial.log`: `WALL3 wall found` soon after each Stage 3 start, no `CORNER right` before it, `sustained tilt -> STAGE 4` at the wadi, `LIGHT5 facing the light, balance=` with a sensible peak/low.
+2. If Stage 2 still swings: its PD saturates at +-25 with speed 30 (KD 2.5 on L - R spikes when a laser drops out). Lower KD or raise `STAGE2_MIN_PWM` only with log evidence; the course geometry at the funnel exit is not mapped.
+3. Stage 1 drift: trim 2 is a guess between 0 (right) and 3 (slightly left).
 
 ## Untested on hardware
 
-Stage 1/2, Stage 4. Stage 5 is not implemented.
+The tenth change (pitch hand-over, Stage 3 wall acquisition, Stage 5 sweep, recovery order, trim 2).
 
 ## Traps
 

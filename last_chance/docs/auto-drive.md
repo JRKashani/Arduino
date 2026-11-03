@@ -105,6 +105,12 @@ Far readings while steering left do not count unless they last 1.2 s
 (`WALL_END_LEFT_HOLD_MS`). Leaving an inside corner the left yaw sweeps the laser
 out for up to 0.7 s, and turning right there aims the robot at the next wall.
 
+No wall end counts until the right wall has read 35 cm or closer, or for 3 s, after
+each Stage 3 start or recovery (`STAGE3_ACQUIRE_*`). Until then a far or missing
+wall steers as a 10 cm error, and a close front still turns left. The robot
+leaves the funnel turning left with the right wall far; reading that as a wall
+end made it pivot right, back toward the funnel.
+
 ## 9. Entry stages
 
 Aim the robot down the funnel before starting Stage 1. It drives straight at PWM 60,
@@ -124,23 +130,28 @@ Stage 3, and Stage 2 while centering, recover instead of freezing. The trigger i
 front stop, front-right at or under 10 cm, or left at or under 12 cm, held for 0.2 s;
 the front stop stays off during a corner, but the other two still count. The robot
 backs up about 13 cm with no rear sensor, rotates about 30 degrees, and resumes. It turns right when left was close,
-otherwise against the way it has been steering for about the last second, otherwise
-left when front-right was close, otherwise toward the side with more room. After 3 tries, cleared by 20 s
+otherwise left when front-right was close, otherwise against the way it has been
+steering for about the last second, otherwise toward the side with more room. After 3 tries, cleared by 20 s
 without one, the stage stops. Constants are `RECOVERY_*` in `src/DEFINE.h`. Stages 1,
 4 and 5 do not use it.
 
 ## 12. Light (Stage 5)
 
-Stage 4 hands over after 3 s flat following its slopes, or press 5. The robot drives at
-speed 40 and steers toward the brighter side only when left - right + 190 is beyond
-+-150, because the two LDRs are unmatched and the right one saturates near the light.
-It stops 12 cm from its nose (front 22 cm from center) or at front-right 10 cm, and
-gives up after 20 s. The front stop and recovery are off here.
+Stage 4 hands over after 3 s flat following its slopes, or press 5. In a lit room
+both LDRs read 780-980 of 1023 and the lamp adds only about 10%, and the mismatch
+between them changes with the light, so a fixed offset does not work. The robot
+first pivots about 60 degrees right, 120 left, then right again until the summed
+brightness is back within 15% of the swept range from its peak. It takes left - right there as the
+balance, then drives at speed 40 and steers when left - right is more than 80 off
+that balance. With under 30 counts of contrast in the sweep it falls back to the
+old 190 offset. It stops 12 cm from its nose (front 22 cm from center) or at
+front-right 10 cm, and gives up after 30 s, sweep included. The front stop and
+recovery are off here. Constants are `LIGHT_*` in `src/DEFINE.h`.
 
 ## 11. Wadi
 
 Corners are taken wide (`CORNER_STEER` 11, about 30 cm radius, holding front-right at
-40 cm), and any sustained roll in Stage 3, in a corner or not, switches to Stage 4.
+40 cm), and any sustained tilt in Stage 3, in a corner or not, switches to Stage 4.
 That is how the wadi is found now; corner counting is off (`STAGE3_COUNT_CORNERS`).
 
 With counting on, Stage 3 uses the fixed course order: after
@@ -150,8 +161,11 @@ enters Stage 4 instead of arcing round. Inner-corner detections closer than 4 s
 together count as one corner. Stage 4 drives in at speed 50 with `WADI_ENTRY_STEER`
 (-5, a gentle right) until the first slope, and stops if none comes within 8 s.
 
-The lasers see over the wadi sides, so Stage 4 runs on roll. Stage 3 hands over when
-the roll, low-passed at 0.4 s, holds 6 degrees for 0.3 s. Key 4 starts it directly.
+The lasers see over the wadi sides, so Stage 4 runs on the IMU. Stage 3 hands over
+when roll or pitch, each low-passed at 0.4 s, holds 6 degrees for 0.3 s, including
+after a corner search has timed out. The robot meets the wadi nose first, so pitch
+shows it 1-2 s before roll. In every Stage 3 log so far this fired only at the wadi.
+The first slope and the flat end use roll and pitch too. Key 4 starts it directly.
 Negative roll means the right side is low, so the robot is on the left slope and
 steers right: steer = roll times `ROLL_CORRECTION_GAIN`, up to 18. It drives at 50
 and stops after 5 s flat or 40 s. In a tilt the low-side laser reads the floor at

@@ -225,6 +225,8 @@ unsigned long cornerStartMs = 0;
 float cornerMinCm = 0.0f; // closest right reading since the new wall appeared
 int cornerPivotCmd = 0;   // steer of the pivot in progress, 0 = none
 bool cornerActive = false; // inside-corner anticipation currently steering
+bool wallAcquired = false; // right wall seen close since this Stage 3 start or recovery
+unsigned long wallStageStartMs = 0;
 
 void resetWallFollowState() {
   wallDerivInit = false;
@@ -254,6 +256,8 @@ bool wadiIsNext() {
 
 void resetWallStage() {
   resetWallFollowState();
+  wallAcquired = false;
+  wallStageStartMs = millis();
   lastSteerCmd = 0;
   lastSteerMs = millis();
   wallMode = WallMode::Follow;
@@ -268,6 +272,26 @@ void resetWallStage() {
 // A no-target code is a glancing beam, not a far wall.
 bool rightReadsFar(const SensorData &d) {
   return d.rightRawMm >= WALL_END_RAW_MM && d.rightRawMm < LASER_NO_TARGET_MM;
+}
+
+bool rightWallUsable(const SensorData &d) { return d.rightWallValid && !rightReadsFar(d); }
+
+// Stage 3 starts angled at the funnel exit, or after a recovery, with the right
+// wall far or unseen. A wall end only counts once the wall has been close.
+bool wallFound(const SensorData &d, unsigned long now) {
+  if (!wallAcquired && ((rightWallUsable(d) && d.rightWallCm <= STAGE3_ACQUIRE_CM) ||
+                        now - wallStageStartMs >= STAGE3_ACQUIRE_MAX_MS)) {
+    wallAcquired = true;
+    Serial.println(F("WALL3 wall found"));
+  }
+  return wallAcquired;
+}
+
+// Before the wall is found, a far or missing wall steers gently toward it.
+float wallErrorMm(const SensorData &d) {
+  const float errorMm = d.rightWallCm * 10.0f - (float)RIGHT_WALL_FOLLOW_TARGET_MM;
+  if (wallAcquired) return errorMm;
+  return rightWallUsable(d) ? min(errorMm, STAGE3_ACQUIRE_ERR_MM) : STAGE3_ACQUIRE_ERR_MM;
 }
 
 // Leaving an inside corner the left yaw sweeps the side laser out for up to a
@@ -363,6 +387,12 @@ bool handleWallLost(const SensorData &d) {
     runCorner(d, now);
     return wallMode != WallMode::Follow;
   }
+  if (!wallFound(d, now)) {
+    wallLastValidMs = now;
+    wallFarSinceMs = now;
+    wallFarCount = 0;
+    return false;
+  }
   if (wallEnded(d, now)) {
     if (wadiIsNext()) { enterWadi(now, F("wall end after the inner corners")); return true; }
     outerCornersSeen++;
@@ -383,12 +413,12 @@ void enterWadi(unsigned long now, const __FlashStringHelper *why) {
 // Stage 3: follow the wall on the right at RIGHT_WALL_FOLLOW_TARGET_MM (measured
 // from the robot center; the sensor layer already reports center-relative cm).
 void runWallFollow(const SensorData &d) {
-  if (wallMode != WallMode::Done && wadiTiltConfirmed(millis())) {
-    enterWadi(millis(), F("sustained roll"));
+  if (wadiTiltConfirmed(millis())) {
+    enterWadi(millis(), F("sustained tilt"));
     return;
   }
   if (handleWallLost(d)) return; // searching for / waiting on a lost wall
-  const float errorMm = d.rightWallCm * 10.0f - (float)RIGHT_WALL_FOLLOW_TARGET_MM;
+  const float errorMm = wallErrorMm(d);
 
   // Approach rate (mm/s), recomputed on a fixed cadence for a stable dt and
   // low-passed to tame laser noise. d(error)/dt is a heading proxy: negative
@@ -508,14 +538,16 @@ void updateSteerTrend(unsigned long now) {
   if (appliedSpeed() > 0) steerTrend += alpha * (appliedSteer() - steerTrend);
 }
 
-// Steering that has just carried the robot into something is the thing to undo:
-// the side lasers look past a wall the robot is angled at, so they mislead here.
+// A front-right block puts the wall on that side. Otherwise the steering that has
+// just carried the robot into something is the thing to undo: the side lasers
+// look past a wall the robot is angled at, so they mislead here.
 bool recoverLeft(const SensorData &d, bool diagBlocked, bool leftBlocked) {
   if (leftBlocked) return false;
+  if (diagBlocked) return true;
   if (steerTrend > RECOVERY_TREND_STEER) return false;
   if (steerTrend < -RECOVERY_TREND_STEER) return true;
-  return diagBlocked || cappedSideCm(d.leftWallValid, d.leftWallCm) >=
-                        cappedSideCm(d.rightWallValid, d.rightWallCm);
+  return cappedSideCm(d.leftWallValid, d.leftWallCm) >=
+         cappedSideCm(d.rightWallValid, d.rightWallCm);
 }
 
 void beginRecovery(const SensorData &d, bool diagBlocked, bool leftBlocked, unsigned long now) {

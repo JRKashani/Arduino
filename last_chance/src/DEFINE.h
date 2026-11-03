@@ -90,7 +90,7 @@ const int DRIVE_SPEED = 50;
 // Stage 1: drive straight until the funnel shows up.
 constexpr float STAGE1_WALL_TARGET_CM = 30.0f; // anything this close ends it, from robot center
 const int STAGE1_APPROACH_PWM = MOTION_PWM;
-const int STAGE1_STEER_TRIM = 3;                 // constant steer; positive = left. Runs drifted right; 3 is a guess
+const int STAGE1_STEER_TRIM = 2;                 // constant steer; positive = left. 0 drifted right, 3 a little left
 const unsigned long STAGE1_MAX_MS = 15000UL;     // about 2.3 m; no funnel by then means stop
 const float STAGE1_FUNNEL_WIDTH_CM = 85.0f;      // L + R: at the funnel; stray left spikes read 130+
 const float STAGE1_DIAG_STOP_CM = 18.0f;         // front-right this close also ends it
@@ -207,16 +207,27 @@ const unsigned long WADI_APPROACH_MAX_MS = 8000UL; // no slope by then: stop
 const bool STAGE3_COUNT_CORNERS = false;         // off: wide corners, and tilt alone finds the wadi
 const uint8_t STAGE3_INNER_CORNERS_BEFORE_WADI = 1;
 const uint8_t STAGE3_OUTER_CORNERS_BEFORE_WADI = 0; // wall ends taken as corners first
+// Stage 3 starts angled at the funnel exit, the right wall far: that is not a wall end.
+const float STAGE3_ACQUIRE_CM = 35.0f;            // right wall this close: wall found, wall ends count
+const unsigned long STAGE3_ACQUIRE_MAX_MS = 3000UL; // or after this long
+const float STAGE3_ACQUIRE_ERR_MM = 100.0f;       // until then a far or missing wall steers like this error
 const unsigned long STAGE3_INNER_CORNER_GAP_MS = 4000UL; // detections closer than this are one corner
 
 // Stage 5
-const int LIGHT_DIFFERENCE_TOLERANCE = 150;       // the LDRs are unmatched and saturate near the light
+// A lit room puts both LDRs at 780-980 of 1023 and the lamp adds only about 10%,
+// and their mismatch changes with the light. So Stage 5 first pivots to find the
+// brightest heading and takes L - R there as the balance.
+const int LIGHT_DIFFERENCE_TOLERANCE = 80;        // around the balance found by the sweep
+const int LIGHT_SCAN_STEER = 20;                  // pivot, about 35 deg/s
+const unsigned long LIGHT_SCAN_HALF_MS = 1700UL;  // about 60 deg each side
+const float LIGHT_PEAK_MARGIN = 0.15f;            // back at the peak within this share of the swept range
+const int LIGHT_SCAN_MIN_RANGE = 30;              // less contrast than this: no lamp found, use LIGHT_SENSOR_OFFSET
 const float LIGHT_STOP_DISTANCE_CM = 12.0;
 const float LIGHT_STEER_GAIN = 0.04f;            // steer per ADC count beyond the tolerance
 const int LIGHT_MAX_STEER = 15;
 const int LIGHT_SPEED = 40;
 const float LIGHT_STOP_FRONT_CM = LIGHT_STOP_DISTANCE_CM + ULTRASONIC_FRONT_FORWARD_OFFSET_CM; // from center
 const float LIGHT_STOP_DIAG_CM = 10.0f;
-const unsigned long LIGHT_TIMEOUT_MS = 20000UL;
+const unsigned long LIGHT_TIMEOUT_MS = 30000UL;  // sweep included
 
 #endif
