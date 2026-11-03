@@ -131,6 +131,13 @@ without one, the stage stops. Constants are `RECOVERY_*` in `src/DEFINE.h`. Stag
 
 ## 11. Wadi
 
+Stage 3 counts corners because the course order is fixed: after
+`STAGE3_INNER_CORNERS_BEFORE_WADI` inner corners and
+`STAGE3_OUTER_CORNERS_BEFORE_WADI` outer ones, the next wall end is the wadi. It then
+enters Stage 4 instead of arcing round. Inner-corner detections closer than 4 s
+together count as one corner. Stage 4 drives in at speed 50 with `WADI_ENTRY_STEER`
+(-5, a gentle right) until the first slope, and stops if none comes within 8 s.
+
 The lasers see over the wadi sides, so Stage 4 runs on roll. Stage 3 hands over when
 the roll, low-passed at 0.4 s, holds 6 degrees for 0.3 s. Key 4 starts it directly.
 Negative roll means the right side is low, so the robot is on the left slope and

@@ -12,6 +12,7 @@ unsigned long tiltSinceMs = 0;
 unsigned long flatSinceMs = 0;
 unsigned long wadiStartMs = 0;
 bool tilted = false;
+bool slopeSeen = false; // flat before the first slope is the approach, not the end
 
 // Bumps swing roll by several degrees; a slope holds it.
 void updateRoll(unsigned long now) {
@@ -22,6 +23,7 @@ void updateRoll(unsigned long now) {
 }
 
 bool wadiFinished(unsigned long now) {
+  if (!slopeSeen) return now - wadiStartMs >= WADI_APPROACH_MAX_MS;
   if (fabs(rollFiltDeg) >= TILT_TOLERANCE_DEG) flatSinceMs = now;
   return now - flatSinceMs >= FLAT_DURATION_REQUIRED_MS ||
          now - wadiStartMs >= WADI_TIMEOUT_MS;
@@ -46,14 +48,21 @@ void startWadi(unsigned long now) {
   wadiStartMs = now;
   flatSinceMs = now;
   rollMs = now;
+  slopeSeen = false;
 }
 
 bool runWadi(unsigned long now) {
   updateRoll(now);
+  if (!slopeSeen && fabs(rollFiltDeg) >= WADI_ENTRY_TILT_DEG) {
+    slopeSeen = true;
+    flatSinceMs = now;
+    Serial.println(F("WADI4 first slope"));
+  }
   if (wadiFinished(now)) {
-    Serial.println(F("WADI4 flat or timed out -> STOP"));
+    Serial.println(slopeSeen ? F("WADI4 flat or timed out -> STOP") : F("WADI4 no slope -> STOP"));
     return false;
   }
+  if (!slopeSeen) { driveContinuous(STAGE4_CLIMB_SPEED, WADI_ENTRY_STEER); return true; }
   // Negative roll = right side low = riding the left slope, so steer right.
   const int steer = steerFromRoll(rollFiltDeg, ROLL_CORRECTION_GAIN,
                                   WADI_ROLL_DEADBAND_DEG, WADI_MAX_STEER);

@@ -90,7 +90,7 @@ const int DRIVE_SPEED = 50;
 // Stage 1: drive straight until the funnel shows up.
 constexpr float STAGE1_WALL_TARGET_CM = 30.0f; // anything this close ends it, from robot center
 const int STAGE1_APPROACH_PWM = MOTION_PWM;
-const int STAGE1_STEER_TRIM = 0;                 // constant steer if it drifts; positive = left
+const int STAGE1_STEER_TRIM = 3;                 // constant steer; positive = left. Runs drifted right; 3 is a guess
 const unsigned long STAGE1_MAX_MS = 15000UL;     // about 2.3 m; no funnel by then means stop
 const float STAGE1_FUNNEL_WIDTH_CM = 85.0f;      // L + R: at the funnel; stray left spikes read 130+
 const float STAGE1_DIAG_STOP_CM = 18.0f;         // front-right this close also ends it
@@ -197,6 +197,12 @@ const unsigned long WADI_TILT_CONFIRM_MS = 300UL;
 const float WADI_ROLL_DEADBAND_DEG = 2.0f;
 const int WADI_MAX_STEER = 18;
 const unsigned long WADI_TIMEOUT_MS = 40000UL;
+const int WADI_ENTRY_STEER = -5;                 // gentle right, wall end to first slope (about 8 deg/s)
+const unsigned long WADI_APPROACH_MAX_MS = 8000UL; // no slope by then: stop
+// Stage 3 course order: inner corners, then the wall end is the wadi, not a corner.
+const uint8_t STAGE3_INNER_CORNERS_BEFORE_WADI = 1;
+const uint8_t STAGE3_OUTER_CORNERS_BEFORE_WADI = 0; // wall ends taken as corners first
+const unsigned long STAGE3_INNER_CORNER_GAP_MS = 4000UL; // detections closer than this are one corner
 
 // Stage 5
 const int LIGHT_DIFFERENCE_TOLERANCE = 30;

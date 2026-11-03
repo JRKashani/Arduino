@@ -30,6 +30,8 @@ unsigned long centerSteerMs = 0;
 unsigned long centerLastValidMs = 0;
 
 void resetWallStage();
+void resetCornerCounts();
+void enterWadi(unsigned long now, const __FlashStringHelper *why);
 
 const __FlashStringHelper *entryModeName(EntryMode mode) {
   switch (mode) {
@@ -87,6 +89,7 @@ void handOffToWallFollow() {
   setStageSensorLogging(false);
   current = STAGE_WALL;
   resetWallStage();
+  resetCornerCounts();
   Serial.println(F("STAGE 2 complete -> STAGE 3: right-wall follow."));
 }
 
@@ -211,6 +214,10 @@ WallMode wallMode = WallMode::Follow;
 uint8_t wallFarCount = 0;
 unsigned long wallLastValidMs = 0;
 unsigned long wallFarSinceMs = 0;
+// The course order is fixed: inner corners, then the wall end at the wadi.
+uint8_t innerCornersSeen = 0;
+uint8_t outerCornersSeen = 0;
+unsigned long innerCornerLastMs = 0;
 unsigned long cornerStartMs = 0;
 float cornerMinCm = 0.0f; // closest right reading since the new wall appeared
 int cornerPivotCmd = 0;   // steer of the pivot in progress, 0 = none
@@ -219,6 +226,26 @@ bool cornerActive = false; // inside-corner anticipation currently steering
 void resetWallFollowState() {
   wallDerivInit = false;
   wallDErrFilt = 0.0f;
+}
+
+void resetCornerCounts() {
+  innerCornersSeen = 0;
+  outerCornersSeen = 0;
+  innerCornerLastMs = 0;
+}
+
+// One inner corner flickers on and off for several seconds; count the cluster once.
+void countInnerCorner(unsigned long now) {
+  if (innerCornersSeen == 0 || now - innerCornerLastMs >= STAGE3_INNER_CORNER_GAP_MS) {
+    if (innerCornersSeen < 255) innerCornersSeen++;
+    Serial.print(F("WALL3 inner corner ")); Serial.println(innerCornersSeen);
+  }
+  innerCornerLastMs = now;
+}
+
+bool wadiIsNext() {
+  return innerCornersSeen >= STAGE3_INNER_CORNERS_BEFORE_WADI &&
+         outerCornersSeen >= STAGE3_OUTER_CORNERS_BEFORE_WADI;
 }
 
 void resetWallStage() {
@@ -332,21 +359,30 @@ bool handleWallLost(const SensorData &d) {
     runCorner(d, now);
     return wallMode != WallMode::Follow;
   }
-  if (wallEnded(d, now)) { startCorner(d, now); driveCorner(d, now); return true; }
+  if (wallEnded(d, now)) {
+    if (wadiIsNext()) { enterWadi(now, F("wall end after the inner corners")); return true; }
+    outerCornersSeen++;
+    startCorner(d, now);
+    driveCorner(d, now);
+    return true;
+  }
   // Unconfirmed far or dropped readings: keep the last command, skip PD.
   return rightReadsFar(d) || !d.rightWallValid;
 }
 
-void enterWadi(unsigned long now) {
+void enterWadi(unsigned long now, const __FlashStringHelper *why) {
   current = STAGE_WADI;
   startWadi(now);
-  Serial.println(F("WALL3 sustained roll -> STAGE 4"));
+  Serial.print(F("WALL3 ")); Serial.print(why); Serial.println(F(" -> STAGE 4"));
 }
 
 // Stage 3: follow the wall on the right at RIGHT_WALL_FOLLOW_TARGET_MM (measured
 // from the robot center; the sensor layer already reports center-relative cm).
 void runWallFollow(const SensorData &d) {
-  if (wallMode != WallMode::Done && wadiTiltConfirmed(millis())) { enterWadi(millis()); return; }
+  if (wallMode != WallMode::Done && wadiTiltConfirmed(millis())) {
+    enterWadi(millis(), F("sustained roll"));
+    return;
+  }
   if (handleWallLost(d)) return; // searching for / waiting on a lost wall
   const float errorMm = d.rightWallCm * 10.0f - (float)RIGHT_WALL_FOLLOW_TARGET_MM;
 
@@ -406,6 +442,7 @@ void runWallFollow(const SensorData &d) {
 
   if (cornerAway > 0 && !cornerActive) {
     cornerActive = true;
+    countInnerCorner(now);
     Serial.print(F("WALL3 inside corner ahead: front="));
     if (d.frontValid) Serial.print(d.frontCm, 1); else Serial.print(F("--"));
     Serial.print(F("cm r45="));
@@ -507,6 +544,7 @@ void startStage(uint8_t stage) {
   } else if (stage == STAGE_WALL) {
     current = STAGE_WALL;
     resetWallStage();
+    resetCornerCounts();
     Serial.print(F("STAGE 3: right-wall follow @")); Serial.print(RIGHT_WALL_FOLLOW_TARGET_MM / 10);
     Serial.println(F(" cm. S/X stops."));
   } else if (stage == STAGE_WADI) {
