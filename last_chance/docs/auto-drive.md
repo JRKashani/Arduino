@@ -129,6 +129,14 @@ more room. After 3 tries, cleared by 20 s
 without one, the stage stops. Constants are `RECOVERY_*` in `src/DEFINE.h`. Stages 1,
 4 and 5 do not use it.
 
+## 12. Light (Stage 5)
+
+Stage 4 hands over after 3 s flat following its slopes, or press 5. The robot drives at
+speed 40 and steers toward the brighter side only when left - right + 190 is beyond
++-150, because the two LDRs are unmatched and the right one saturates near the light.
+It stops 12 cm from its nose (front 22 cm from center) or at front-right 10 cm, and
+gives up after 20 s. The front stop and recovery are off here.
+
 ## 11. Wadi
 
 Corners are taken wide (`CORNER_STEER` 11, about 30 cm radius, holding front-right at

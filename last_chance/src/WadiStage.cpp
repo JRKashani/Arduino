@@ -13,6 +13,7 @@ unsigned long flatSinceMs = 0;
 unsigned long wadiStartMs = 0;
 bool tilted = false;
 bool slopeSeen = false; // flat before the first slope is the approach, not the end
+bool crossed = false;
 
 // Bumps swing roll by several degrees; a slope holds it.
 void updateRoll(unsigned long now) {
@@ -49,7 +50,10 @@ void startWadi(unsigned long now) {
   flatSinceMs = now;
   rollMs = now;
   slopeSeen = false;
+  crossed = false;
 }
+
+bool wadiCrossed() { return crossed; }
 
 bool runWadi(unsigned long now) {
   updateRoll(now);
@@ -59,7 +63,9 @@ bool runWadi(unsigned long now) {
     Serial.println(F("WADI4 first slope"));
   }
   if (wadiFinished(now)) {
-    Serial.println(slopeSeen ? F("WADI4 flat or timed out -> STOP") : F("WADI4 no slope -> STOP"));
+    crossed = slopeSeen && now - flatSinceMs >= FLAT_DURATION_REQUIRED_MS;
+    Serial.println(crossed ? F("WADI4 flat after the slopes -> done")
+                           : (slopeSeen ? F("WADI4 timed out -> STOP") : F("WADI4 no slope -> STOP")));
     return false;
   }
   if (!slopeSeen) { driveContinuous(STAGE4_CLIMB_SPEED, WADI_ENTRY_STEER); return true; }

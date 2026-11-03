@@ -59,7 +59,7 @@ const unsigned long SENSOR_TELEMETRY_INTERVAL_MS = 300UL;
 // LDR pins and calibration offset
 const uint8_t LDR_RIGHT_PIN = A3;
 const uint8_t LDR_LEFT_PIN = A4;
-const int LIGHT_SENSOR_OFFSET = 157;
+const int LIGHT_SENSOR_OFFSET = 190;              // right LDR reads about this much higher far from the light (manual runs)
 
 // ADXL335 pins and empirical calibration weights passed to ADXL335_IMU.
 // Each zero ratio is the axis voltage / 3.3 V rail at zero g.
@@ -155,8 +155,10 @@ const unsigned long CORNER_TIMEOUT_MS = 8000UL;  // no wall by then: stop
 // on a straight wall at 30 cm it reads ~(30-5.5)*sqrt(2) = ~35 cm.
 const float CORNER_FRONT_START_CM = 60.0f; // start steering away below this
 const float CORNER_FRONT_FULL_CM = 30.0f;  // full corner steer at/below this
-const float CORNER_R45_START_CM = 28.0f;
-const float CORNER_R45_FULL_CM = 15.0f;
+// A straight wall at the target reads target * 1.41 on the 45 deg sensor; start just inside that.
+// At 28 fixed, a 15 cm target held the robot away from the wall and spun Stage 2.
+const float CORNER_R45_START_CM = RIGHT_WALL_FOLLOW_TARGET_MM / 10.0f * 1.41f - 3.0f; // 18 at 15 cm
+const float CORNER_R45_FULL_CM = CORNER_R45_START_CM - 8.0f;
 const int CORNER_MAX_STEER = 25;           // away-steer magnitude at full
 
 // Rate limit for stage decision logging (0 = log every loop iteration).
@@ -184,13 +186,13 @@ const unsigned long MANUAL_WATCHDOG_MS = 600UL;  // stop if the PC goes silent
 
 // Auto drive (env:auto_drive): stages with live PC overrides.
 const int AUTO_MAX_SPEED = 100;                  // speed cap with trim applied
-const int AUTO_MAX_STAGE = 4;                    // highest implemented stage
+const int AUTO_MAX_STAGE = 5;                    // highest implemented stage
 
 // Stage 4
 const float TILT_TOLERANCE_DEG = 5.0;            // below this counts as flat
 const float ROLL_CORRECTION_GAIN = 1.0;          // steer per degree, as the manual runs
 const int STAGE4_CLIMB_SPEED = 50;
-const unsigned long FLAT_DURATION_REQUIRED_MS = 5000UL; // flat legs inside last about 2 s
+const unsigned long FLAT_DURATION_REQUIRED_MS = 3000UL; // flat legs inside last about 2 s
 const float WADI_ROLL_TAU_S = 0.4f;              // roll low-pass
 const float WADI_ENTRY_TILT_DEG = 6.0f;          // flat floor peaks under 5 filtered
 const unsigned long WADI_TILT_CONFIRM_MS = 300UL;
@@ -206,8 +208,13 @@ const uint8_t STAGE3_OUTER_CORNERS_BEFORE_WADI = 0; // wall ends taken as corner
 const unsigned long STAGE3_INNER_CORNER_GAP_MS = 4000UL; // detections closer than this are one corner
 
 // Stage 5
-const int LIGHT_DIFFERENCE_TOLERANCE = 30;
+const int LIGHT_DIFFERENCE_TOLERANCE = 150;       // the LDRs are unmatched and saturate near the light
 const float LIGHT_STOP_DISTANCE_CM = 12.0;
-const int LIGHT_STEER_AMOUNT = 10;
+const float LIGHT_STEER_GAIN = 0.04f;            // steer per ADC count beyond the tolerance
+const int LIGHT_MAX_STEER = 15;
+const int LIGHT_SPEED = 40;
+const float LIGHT_STOP_FRONT_CM = LIGHT_STOP_DISTANCE_CM + ULTRASONIC_FRONT_FORWARD_OFFSET_CM; // from center
+const float LIGHT_STOP_DIAG_CM = 10.0f;
+const unsigned long LIGHT_TIMEOUT_MS = 20000UL;
 
 #endif

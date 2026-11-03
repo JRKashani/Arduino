@@ -101,6 +101,14 @@ void test_away_steer_keeps_right_steer_when_clear() {
   TEST_ASSERT_EQUAL_INT(12, addAwaySteer(12, 5));
 }
 
+void test_light_steer_deadband_and_sign() {
+  TEST_ASSERT_EQUAL_INT(0, steerFromLight(150, 150, 0.04f, 15));
+  TEST_ASSERT_EQUAL_INT(0, steerFromLight(-100, 150, 0.04f, 15));
+  TEST_ASSERT_EQUAL_INT(10, steerFromLight(400, 150, 0.04f, 15));
+  TEST_ASSERT_EQUAL_INT(-10, steerFromLight(-400, 150, 0.04f, 15));
+  TEST_ASSERT_EQUAL_INT(15, steerFromLight(900, 150, 0.04f, 15));
+}
+
 const RecoveryConfig kRecovery = {200, 1000, 900, 20000, 3};
 
 void test_recovery_needs_held_block() {
@@ -174,6 +182,7 @@ int main(int, char **) {
   RUN_TEST(test_gain_scale_limits);
   RUN_TEST(test_roll_steer_follows_roll_inside_limits);
   RUN_TEST(test_away_steer_keeps_right_steer_when_clear);
+  RUN_TEST(test_light_steer_deadband_and_sign);
   RUN_TEST(test_recovery_needs_held_block);
   RUN_TEST(test_recovery_phases_in_order);
   RUN_TEST(test_recovery_limits_tries);

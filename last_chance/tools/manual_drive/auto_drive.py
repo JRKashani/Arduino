@@ -8,7 +8,7 @@ SPEED_TRIM_STEP = 10
 SPEED_TRIM_LIMIT = 40
 NUDGE_STEER = 20      # positive = left
 NUDGE_HOLD_S = 0.5    # longer than the keyboard's repeat delay, so holding a key stays on
-STAGE_KEYS = "1234"
+STAGE_KEYS = "12345"
 # Stage text lines worth showing live; serial.log keeps them all.
 NOTABLE = ("STAGE ", "SAFETY STOP", "Front clear", "WALL3 wall", "WALL3 search",
            "ENTRY front safety", "ENTRY turn rejected", "ENTRY front already")

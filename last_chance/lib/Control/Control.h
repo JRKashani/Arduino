@@ -30,6 +30,10 @@ float speedGainScale(int speed, int refSpeed, float minScale, float maxScale);
 // With no away steer cmd passes through, so it can still steer the other way.
 int addAwaySteer(int cmd, int away);
 
+// Light steering: 0 inside +-deadband, otherwise gain * the excess beyond it,
+// clamped to [-maxSteer, maxSteer]. Positive diff (left brighter) steers left.
+int steerFromLight(int diff, int deadband, float gain, int maxSteer);
+
 // Slope steering: 0 inside +-deadbandDeg, otherwise gain * roll, rounded and
 // clamped to [-maxSteer, maxSteer]. Steers down off a side slope, so the sign
 // follows the roll.

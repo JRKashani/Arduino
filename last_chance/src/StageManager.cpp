@@ -4,6 +4,7 @@
 #include "MotionCapsule.h"
 #include "SensorsCapsule.h"
 #include "WadiStage.h"
+#include "LightStage.h"
 #include <Control.h>
 #include <Recovery.h>
 
@@ -521,6 +522,12 @@ bool handleBlocked(const SensorData &d, bool frontBlocked, unsigned long now) {
   else if (blocked) stopMotion();
   return blocked;
 }
+
+void enterLight() {
+  current = STAGE_LIGHT;
+  startLight(millis());
+  Serial.println(F("STAGE 4 complete -> STAGE 5: drive to the light."));
+}
 } // namespace
 
 void startStage(uint8_t stage) {
@@ -553,6 +560,10 @@ void startStage(uint8_t stage) {
     resetWadiTilt();
     startWadi(millis());
     Serial.println(F("STAGE 4: wadi, steering on roll. S/X stops."));
+  } else if (stage == STAGE_LIGHT) {
+    current = STAGE_LIGHT;
+    startLight(millis());
+    Serial.println(F("STAGE 5: drive to the light, stop short of it. S/X stops."));
   } else if (stage >= STAGE_OPEN && stage <= STAGE_LIGHT) {
     current = STAGE_NONE;
     Serial.print(F("Stage ")); Serial.print(stage);
@@ -591,7 +602,8 @@ void runStageManager() {
   // A corner pivots clear of the wall on the spot, so it must not freeze here.
   const bool cornering = current == STAGE_WALL && wallMode == WallMode::Corner;
   // Stage 1 hands anything close to Stage 2, which can recover from it.
-  const bool frontBlocked = !cornering && current != STAGE_OPEN && d.frontValid &&
+  // Stages 1 and 5 end on their own front distance.
+  const bool frontBlocked = !cornering && current != STAGE_OPEN && current != STAGE_LIGHT && d.frontValid &&
                             safetyFrontCm <= FRONT_EMERGENCY_STOP_CM;
   if (recoverableNow() && handleBlocked(d, frontBlocked, now)) return;
   if (frontBlocked) {
@@ -622,7 +634,10 @@ void runStageManager() {
     case STAGE_OPEN: runEntryStages(d); break;
     case STAGE_FUNNEL: runEntryStages(d); break;
     case STAGE_WALL: runWallFollow(d); break;
-    case STAGE_WADI: if (!runWadi(millis())) stopStage(); break;
+    case STAGE_WADI:
+      if (!runWadi(millis())) { if (wadiCrossed()) enterLight(); else stopStage(); }
+      break;
+    case STAGE_LIGHT: if (!runLight(d, millis())) stopStage(); break;
     default: stopStage(); break;
   }
 }

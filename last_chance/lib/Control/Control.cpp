@@ -65,3 +65,10 @@ int addAwaySteer(int cmd, int away) {
   if (away <= 0) return cmd;
   return cmd > away ? cmd : away;
 }
+
+int steerFromLight(int diff, int deadband, float gain, int maxSteer) {
+  if (diff <= deadband && diff >= -deadband) return 0;
+  const int excess = diff > 0 ? diff - deadband : diff + deadband;
+  const int steer = (int)(gain * excess);
+  return steer > maxSteer ? maxSteer : (steer < -maxSteer ? -maxSteer : steer);
+}
