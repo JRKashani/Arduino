@@ -46,33 +46,18 @@ Quick start (from this folder):
 | Host unit tests | `pio test -e native` |
 
 Keep the robot flat and still at reset (IMU calibration). In the console:
-`T` telemetry, `1` run Stage 1 (open area, then Stage 2), `2` run Stage 2
+`T` telemetry, `1` run Stage 1 (straight to the funnel, then Stage 2), `2` run Stage 2
 (funnel, starting already aligned), `3` run Stage 3
 (right-wall follow), `X` stop, `H` help.
 
-Stage 1 starts within 1.5 m of the funnel entrance, facing either wall. It drives
-straight until the front wall is 30 cm from the robot center, stops, compares the
-left/right lasers, and turns 90 degrees toward the closer side. It then uses the
-side laser facing the original forward wall (right after a left turn, left after
-a right turn), driving until front and that side agree within 2 cm or cross.
-If front is already shorter at the first comparison, it stops for repositioning.
-At equality, Stage 1 ends and automatically hands off to Stage 2 (funnel).
-Stage 2 turns back 45 degrees, then drives forward while comparing both sides.
-When they differ by more than 2 cm, it stops, turns 45 degrees toward the farther
-wall, drives 5 cm, turns back 45 degrees, and measures again. Filters are cleared
-and refilled for 700 ms after maneuvers. Stage 2 has no end condition yet;
-`S`/`X` stops, and the front emergency stop cancels either stage.
-To test only the funnel, place the robot already facing along the funnel and
-send `2`; this direct start skips the 45-degree entry turn.
+Stage 1 starts within 1.5 m of the funnel entrance, aimed down the funnel. It drives
+straight, with no centering, until both funnel walls are in range or something is
+close ahead, then hands off to Stage 2 without stopping. Stage 2 steers continuously
+on the left/right difference until the left wall ends, then hands off to Stage 3.
+To test only the funnel, place the robot in it and send `2`.
+See `docs/auto-drive.md` for the thresholds.
 
-Change `STAGE1_WALL_TARGET_CM`, `STAGE1_EQUAL_TOLERANCE_CM`,
-`STAGE2_EQUAL_TOLERANCE_CM`, `STAGE2_CORRECTION_DISTANCE_CM`, and
-`ENTRY_MEASURE_SETTLE_MS` in `src/DEFINE.h`
-to tune this sequence. Invalid readings pause measurement-based forward motion;
-missing or equal initial side readings keep it stopped until comparison is possible.
-Turns use the measured PWM 60, bias 0, harshness +50/-50 row (852 ms left,
-903 ms right for 90 degrees), without countdown. The 45-degree times are scaled
-estimates (426 ms left, 452 ms right), not separately measured calibration.
+Tune this sequence with the `STAGE1_*` and `STAGE2_*` constants in `src/DEFINE.h`.
 The 5 cm move uses the PWM 60 / bias -8 distance row (~324 ms). Short moves and
 the full sequence need verification on hardware.
 

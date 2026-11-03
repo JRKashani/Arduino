@@ -13,24 +13,14 @@ bool emergencyLatched = false;
 Recovery recovery({RECOVERY_HOLD_MS, RECOVERY_BACK_MS, RECOVERY_TURN_MS,
                    RECOVERY_WINDOW_MS, RECOVERY_MAX_TRIES});
 
-enum class EntryMode : uint8_t {
-  Approach, Settling, ChooseDirection, Turning, SeekEquality,
-  Align45, CenterDrive
-};
+enum class EntryMode : uint8_t { Approach, Settling, CenterDrive };
 EntryMode entryMode = EntryMode::Approach;
-EntryMode entryAfterSettle = EntryMode::ChooseDirection;
+EntryMode entryAfterSettle = EntryMode::CenterDrive;
 unsigned long entrySettleStartMs = 0;
-TurnDirection entryFirstTurn = TurnDirection::Left;
-bool entryMatchInitialized = false;
-float entryPreviousMatchErrorCm = 0.0f;
+unsigned long approachStartMs = 0;
 unsigned long funnelExitStartMs = 0;
 bool funnelExitPending = false;
 bool funnelNarrowSeen = false;
-float approachLastFrontCm = 0.0f;
-float matchSideCm = 0.0f;
-bool matchSideSet = false;
-bool entryDiagStop = false; // the approach ended on the front-right sensor
-unsigned long approachLastValidMs = 0;
 bool centerRateInit = false;
 float centerPrevErrorCm = 0.0f;
 unsigned long centerPrevMs = 0;
@@ -45,10 +35,6 @@ const __FlashStringHelper *entryModeName(EntryMode mode) {
   switch (mode) {
     case EntryMode::Approach: return F("APPROACH");
     case EntryMode::Settling: return F("SETTLING");
-    case EntryMode::ChooseDirection: return F("CHOOSE_SIDE");
-    case EntryMode::Turning: return F("TURN_90");
-    case EntryMode::SeekEquality: return F("MATCH_FRONT_SIDE");
-    case EntryMode::Align45: return F("ALIGN_45");
     case EntryMode::CenterDrive: return F("CENTER");
   }
   return F("UNKNOWN");
@@ -60,14 +46,8 @@ void logEntryDecision(const __FlashStringHelper *decision) {
   Serial.print(F("ms state=")); Serial.print(entryModeName(entryMode));
   Serial.print(F(" decision=")); Serial.println(decision);
 }
-static_assert(ENTRY_TURN_CALIBRATION_INDEX < MOTOR_TURN_90DEG_COUNT,
-              "Stage 1 turn calibration index out of range");
 static_assert(STAGE1_WALL_TARGET_CM > FRONT_EMERGENCY_STOP_CM,
               "Stage 1 target must be above the front safety stop");
-
-TurnDirection opposite(TurnDirection direction) {
-  return direction == TurnDirection::Left ? TurnDirection::Right : TurnDirection::Left;
-}
 
 void resetCenterDrive() {
   centerRateInit = false;
@@ -86,20 +66,6 @@ void settleEntryReadings(EntryMode next) {
   if (next == EntryMode::CenterDrive) resetCenterDrive();
   Serial.print(F("ENTRY filters reset; settle_ms=")); Serial.print(ENTRY_MEASURE_SETTLE_MS);
   Serial.print(F(" next=")); Serial.println(entryModeName(next));
-}
-
-bool startEntryTurn(TurnDirection direction, float degrees, EntryMode next) {
-  stopMotion();
-  logEntryDecision(direction == TurnDirection::Left ? F("TURN_LEFT") : F("TURN_RIGHT"));
-  Serial.print(F("ENTRY turn_angle_deg=")); Serial.println(degrees, 1);
-  if (!turnCalibrated(direction, degrees * ENTRY_TURN_SCALE, ENTRY_TURN_CALIBRATION_INDEX)) {
-    Serial.println(F("ENTRY turn rejected -> STOP"));
-    stopStage();
-    return false;
-  }
-  entryMode = next;
-  Serial.print(F("ENTRY state=")); Serial.println(entryModeName(next));
-  return true;
 }
 
 // The left wall ends at the funnel exit while the right wall continues. The wide
@@ -122,13 +88,6 @@ void handOffToWallFollow() {
   current = STAGE_WALL;
   resetWallStage();
   Serial.println(F("STAGE 2 complete -> STAGE 3: right-wall follow."));
-}
-
-// The ultrasonic drops out at long range, so a far wall must not stall the
-// approach. Close to the last range, or for long, losing it still means stop.
-bool approachBlindOk() {
-  return approachLastFrontCm >= STAGE1_BLIND_MIN_FRONT_CM &&
-         millis() - approachLastValidMs < STAGE1_BLIND_MAX_MS;
 }
 
 // The ultrasonic misses angled walls that the front-right sensor still sees.
@@ -157,32 +116,9 @@ void updateCenterRate(float errorCm, unsigned long now) {
   }
 }
 
-// Timed turns end up to about 15 deg off, so hold the distance the turn left us at.
-void driveAlongSide(const SensorData &d, float sideCm) {
-  const unsigned long now = millis();
-  if (!matchSideSet) { matchSideSet = true; matchSideCm = sideCm; resetCenterDrive(); }
-  const float errorCm = sideCm - matchSideCm;
-  updateCenterRate(errorCm, now);
-  const int out = steerFromPD(errorCm, centerRateFilt, STAGE1_SIDE_KP, STAGE1_SIDE_KD,
-                              STAGE2_MAX_STEER, STAGE2_DEADBAND_CM);
-  const bool wallOnRight = entryFirstTurn == TurnDirection::Left;
-  const int away = wallOnRight && d.rightDiagValid
-      ? rampByProximity(d.rightDiagCm, CORNER_R45_START_CM, CORNER_R45_FULL_CM, STAGE2_MAX_STEER) : 0;
-  const int steer = addAwaySteer(wallOnRight ? -out : out, away);
-  driveContinuous(STAGE1_APPROACH_PWM, steer, MOTION_STRAIGHT_BIAS);
-}
-
 bool funnelWallsInRange(const SensorData &d) {
   return d.leftWallValid && d.rightWallValid &&
          d.leftWallCm + d.rightWallCm <= STAGE1_FUNNEL_WIDTH_CM;
-}
-
-void enterFunnelFromMatch() {
-  logEntryDecision(F("STOP; both funnel walls in range; hand off to STAGE 2"));
-  current = STAGE_FUNNEL;
-  funnelExitPending = false;
-  Serial.println(F("STAGE 1 complete -> STAGE 2: already inside the funnel."));
-  settleEntryReadings(EntryMode::CenterDrive);
 }
 
 // Stage 2: steer on L - R while moving. Positive means nearer the right wall,
@@ -217,6 +153,34 @@ void runCenterDrive(const SensorData &d) {
     Serial.print(F(" spd=")); Serial.println(speed));
 }
 
+// Stage 1 only has to get here: both funnel walls, or anything close ahead.
+bool approachDone(const SensorData &d) {
+  if (funnelWallsInRange(d) || diagClose(d)) return true;
+  return d.frontValid && min(d.frontCm, d.frontRawCm + ULTRASONIC_FRONT_FORWARD_OFFSET_CM)
+                             <= STAGE1_WALL_TARGET_CM;
+}
+
+void enterFunnel() {
+  logEntryDecision(F("funnel reached; hand off to STAGE 2"));
+  current = STAGE_FUNNEL;
+  entryMode = EntryMode::CenterDrive;
+  funnelExitPending = false;
+  resetCenterDrive();
+  Serial.println(F("STAGE 1 complete -> STAGE 2: centering."));
+}
+
+// Stage 1: the operator aims the robot down the funnel, so it drives straight and
+// leaves all centering to Stage 2. A missing front echo is normal at this range.
+void runApproach(const SensorData &d) {
+  if (approachDone(d)) { enterFunnel(); return; }
+  if (millis() - approachStartMs >= STAGE1_MAX_MS) {
+    Serial.println(F("ENTRY no funnel in time -> STOP"));
+    stopStage();
+    return;
+  }
+  driveContinuous(STAGE1_APPROACH_PWM, STAGE1_STEER_TRIM, MOTION_STRAIGHT_BIAS);
+}
+
 void runEntryStages(const SensorData &d) {
   if (entryMode == EntryMode::Settling) {
     if (millis() - entrySettleStartMs >= ENTRY_MEASURE_SETTLE_MS) {
@@ -228,130 +192,8 @@ void runEntryStages(const SensorData &d) {
     }
     return;
   }
-  if (entryMode == EntryMode::Approach) {
-    const bool closeDiag = diagClose(d);
-    if (!d.frontValid && !closeDiag) {
-      if (approachBlindOk()) {
-        logEntryDecision(F("DRIVE_FORWARD; front blind, last range far"));
-        driveContinuous(STAGE1_BLIND_PWM, 0, MOTION_STRAIGHT_BIAS);
-        return;
-      }
-      logEntryDecision(F("STOP; invalid front reading"));
-      stopMotion(); return;
-    }
-    if (d.frontValid) {
-      approachLastFrontCm = d.frontCm;
-      approachLastValidMs = millis();
-    }
-    // Use the current calibrated sample too: the median can lag while closing.
-    const float frontCm = d.frontValid
-        ? min(d.frontCm, d.frontRawCm + ULTRASONIC_FRONT_FORWARD_OFFSET_CM) : 0.0f;
-    Serial.print(F("ENTRY approach front_used_cm=")); Serial.print(frontCm, 1);
-    Serial.print(F(" target_cm=")); Serial.println(STAGE1_WALL_TARGET_CM, 1);
-    if (frontCm > STAGE1_WALL_TARGET_CM && !closeDiag) {
-      logEntryDecision(F("DRIVE_FORWARD; front greater than target"));
-      driveContinuous(STAGE1_APPROACH_PWM, 0, MOTION_STRAIGHT_BIAS);
-      return;
-    }
-    logEntryDecision(F("STOP; target reached; prepare side comparison"));
-    entryDiagStop = closeDiag;
-    settleEntryReadings(EntryMode::ChooseDirection);
-    Serial.print(F("ENTRY wall reached at ")); Serial.print(frontCm, 1);
-    Serial.println(F("cm -> compare sides"));
-    return; // compare a fresh side snapshot after stopping
-  }
-
-  if (entryMode == EntryMode::ChooseDirection) {
-    stopMotion();
-    if (funnelWallsInRange(d)) { enterFunnelFromMatch(); return; }
-    // A side with no return is the far one. Nothing on either side cannot pick.
-    if (!d.leftWallValid && !d.rightWallValid) {
-      logEntryDecision(F("STOP; no side reading"));
-      return;
-    }
-    // A close front-right surface means the wall runs that way: never turn into it.
-    const bool leftCloser = entryDiagStop || diagClose(d) || !d.rightWallValid ||
-        (d.leftWallValid && d.leftWallCm < d.rightWallCm);
-    entryFirstTurn = leftCloser ? TurnDirection::Left : TurnDirection::Right;
-    Serial.print(F("ENTRY L=")); Serial.print(d.leftWallCm, 1);
-    Serial.print(F("cm R=")); Serial.print(d.rightWallCm, 1);
-    Serial.println(entryFirstTurn == TurnDirection::Left
-        ? F("cm -> calibrated 90 deg LEFT") : F("cm -> calibrated 90 deg RIGHT"));
-    startEntryTurn(entryFirstTurn, 90.0f, EntryMode::Turning);
-    return;
-  }
-
-  if (entryMode == EntryMode::SeekEquality) {
-    // Left 90 -> old forward is now right. Right 90 -> it is now left.
-    const bool sideValid = entryFirstTurn == TurnDirection::Left
-        ? d.rightWallValid : d.leftWallValid;
-    const float sideCm = entryFirstTurn == TurnDirection::Left
-        ? d.rightWallCm : d.leftWallCm;
-    if (!sideValid) {
-      logEntryDecision(F("STOP; invalid original-wall side reading"));
-      stopMotion(); return;
-    }
-    if (funnelWallsInRange(d)) { enterFunnelFromMatch(); return; }
-    if (!d.frontValid) {
-      if (millis() - approachLastValidMs < STAGE1_MATCH_BLIND_MS && !diagClose(d)) {
-        logEntryDecision(F("DRIVE_FORWARD; front blind during match"));
-        driveContinuous(STAGE1_BLIND_PWM, 0, MOTION_STRAIGHT_BIAS);
-      } else {
-        logEntryDecision(F("STOP; front blind too long"));
-        stopMotion();
-      }
-      return;
-    }
-    approachLastValidMs = millis();
-    const float frontCm = min(d.frontCm,
-        d.frontRawCm + ULTRASONIC_FRONT_FORWARD_OFFSET_CM);
-    Serial.print(F("ENTRY match front=")); Serial.print(frontCm, 1);
-    Serial.print(F("cm old-forward side="));
-    Serial.print(entryFirstTurn == TurnDirection::Left ? F("RIGHT ") : F("LEFT "));
-    Serial.print(sideCm, 1);
-    Serial.print(F("cm tolerance_cm=")); Serial.println(STAGE1_EQUAL_TOLERANCE_CM, 1);
-    const float errorCm = frontCm - sideCm;
-    // Stop at equality or its crossing: sampling can skip over the exact value.
-    const bool crossed = entryMatchInitialized && entryPreviousMatchErrorCm > 0 && errorCm < 0;
-    if (fabs(errorCm) <= STAGE1_EQUAL_TOLERANCE_CM || crossed) {
-      logEntryDecision(crossed ? F("STOP; equality crossed; hand off to STAGE 2")
-                             : F("STOP; distances equal within tolerance; hand off to STAGE 2"));
-      current = STAGE_FUNNEL;
-      Serial.println(F("STAGE 1 complete -> STAGE 2: funnel; turn back 45 deg, then center."));
-      startEntryTurn(opposite(entryFirstTurn), 45.0f, EntryMode::Align45);
-    } else if (errorCm < 0) {
-      // Already past equality at the first measurement: forward cannot fix it.
-      Serial.println(F("ENTRY front already shorter than side -> STOP; reposition."));
-      stopStage();
-    } else {
-      logEntryDecision(F("DRIVE_FORWARD; front greater than original-wall side"));
-      entryMatchInitialized = true;
-      entryPreviousMatchErrorCm = errorCm;
-      driveAlongSide(d, sideCm);
-    }
-    return;
-  }
-
-  if (entryMode == EntryMode::CenterDrive) { runCenterDrive(d); return; }
-
-  // These phases own one timed movement; never overwrite it with live drive.
-  if (motionBusy()) {
-    logEntryDecision(F("CONTINUE_TIMED_MOTION; monitor front safety"));
-    return;
-  }
-  logEntryDecision(F("TIMED_MOTION_FINISHED; advance maneuver"));
-  switch (entryMode) {
-    case EntryMode::Turning:
-      entryMatchInitialized = false;
-      matchSideSet = false;
-      approachLastValidMs = millis();
-      settleEntryReadings(EntryMode::SeekEquality);
-      break;
-    case EntryMode::Align45:
-      settleEntryReadings(EntryMode::CenterDrive);
-      break;
-    default: break;
-  }
+  if (entryMode == EntryMode::Approach) runApproach(d);
+  else runCenterDrive(d);
 }
 
 // Stage 3 derivative-term state (approach rate of the right-wall distance).
@@ -651,12 +493,9 @@ void startStage(uint8_t stage) {
   if (stage == STAGE_OPEN) {
     current = STAGE_OPEN;
     entryMode = EntryMode::Approach;
-    entryDiagStop = false;
     funnelNarrowSeen = false;
-    approachLastFrontCm = STAGE1_BLIND_MIN_FRONT_CM;
-    approachLastValidMs = millis();
-    Serial.print(F("STAGE 1: approach wall @")); Serial.print(STAGE1_WALL_TARGET_CM, 1);
-    Serial.println(F(" cm, turn 90, match front/side -> Stage 2. S/X stops."));
+    approachStartMs = millis();
+    Serial.println(F("STAGE 1: straight to the funnel -> Stage 2. S/X stops."));
     Serial.println(F("ENTRY full logging ON: every sensor update and decision. USnew marks fresh ultrasonic samples."));
   } else if (stage == STAGE_FUNNEL) {
     current = STAGE_FUNNEL;
@@ -712,9 +551,8 @@ void runStageManager() {
       : d.frontCm;
   // A corner pivots clear of the wall on the spot, so it must not freeze here.
   const bool cornering = current == STAGE_WALL && wallMode == WallMode::Corner;
-  // A timed entry turn spins on the spot, and its sweep passes close surfaces.
-  const bool spinning = entryStage && motionBusy();
-  const bool frontBlocked = !cornering && !spinning && d.frontValid &&
+  // Stage 1 hands anything close to Stage 2, which can recover from it.
+  const bool frontBlocked = !cornering && current != STAGE_OPEN && d.frontValid &&
                             safetyFrontCm <= FRONT_EMERGENCY_STOP_CM;
   if (recoverableNow() && handleBlocked(d, frontBlocked, now)) return;
   if (frontBlocked) {

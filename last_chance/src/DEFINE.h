@@ -87,13 +87,14 @@ const uint8_t LED_GREEN_PIN = 9;
 const uint8_t LED_WHITE_PIN = 12;
 const int DRIVE_SPEED = 50;
 
-// Stage 1: approach the facing wall, then turn toward the closer side.
-constexpr float STAGE1_WALL_TARGET_CM = 30.0f; // X, from robot center
+// Stage 1: drive straight until the funnel shows up.
+constexpr float STAGE1_WALL_TARGET_CM = 30.0f; // anything this close ends it, from robot center
 const int STAGE1_APPROACH_PWM = MOTION_PWM;
-// Stages 1/2 share the tight turn calibration and fresh-reading wait.
-constexpr uint8_t ENTRY_TURN_CALIBRATION_INDEX = 5;
-const float STAGE1_EQUAL_TOLERANCE_CM = 2.0f;
-// Stage 2: 45-degree alignment and discrete funnel centering.
+const int STAGE1_STEER_TRIM = 0;                 // constant steer if it drifts; positive = left
+const unsigned long STAGE1_MAX_MS = 15000UL;     // about 2.3 m; no funnel by then means stop
+const float STAGE1_FUNNEL_WIDTH_CM = 85.0f;      // L + R: at the funnel; stray left spikes read 130+
+const float STAGE1_DIAG_STOP_CM = 18.0f;         // front-right this close also ends it
+// Stage 2: continuous funnel centering.
 const int STAGE2_DRIVE_PWM = 50;
 const int STAGE2_MIN_PWM = 30;                    // while steering hard
 const float STAGE2_CENTER_KP = 0.5f;             // steer per cm of L - R
@@ -104,15 +105,6 @@ const int STAGE2_MAX_STEER = 25;                 // as Stage 3; 15 turned too wi
 const float STAGE2_NARROW_WIDTH_CM = 70.0f;      // L + R: the wide mouth is past
 const float STAGE2_SIDE_CAP_CM = 45.0f;          // farther or no return counts as this
 const unsigned long STAGE2_BLIND_MAX_MS = 3000UL; // straight with neither side, then stop
-const float ENTRY_TURN_SCALE = 0.8f;             // timed turns overshot by about 25%, estimated from logs
-const float STAGE1_SIDE_KP = 1.0f;               // steer per cm off the side distance
-const float STAGE1_SIDE_KD = 3.0f;               // steer per cm/s, as Stage 3
-const int STAGE1_BLIND_PWM = MOTION_PWM;                 // approach with no front echo
-const float STAGE1_BLIND_MIN_FRONT_CM = 60.0f;   // last range must be at least this
-const unsigned long STAGE1_BLIND_MAX_MS = 5000UL;
-const unsigned long STAGE1_MATCH_BLIND_MS = 2000UL; // same, while matching front to side
-const float STAGE1_FUNNEL_WIDTH_CM = 85.0f;      // L + R: Stage 1 is at the funnel; stray left spikes read 130+
-const float STAGE1_DIAG_STOP_CM = 18.0f;         // front-right this close also ends a drive
 // Funnel exit: left laser invalid this long with the right laser valid (8 manual runs).
 const unsigned long FUNNEL_EXIT_CONFIRM_MS = 500UL;
 const unsigned long ENTRY_MEASURE_SETTLE_MS = 700UL; // refill five front samples
