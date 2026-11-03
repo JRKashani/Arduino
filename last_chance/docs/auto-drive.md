@@ -123,9 +123,9 @@ or under 70 cm, because the wide mouth also loses the left laser.
 Stage 3, and Stage 2 while centering, recover instead of freezing. The trigger is the
 front stop, front-right at or under 10 cm, or left at or under 12 cm, held for 0.2 s;
 the front stop stays off during a corner, but the other two still count. The robot
-backs up about 13 cm with no rear sensor, rotates about 30 degrees, and resumes: right
-when left was close, left when front-right was close, otherwise toward the side with
-more room. After 3 tries, cleared by 20 s
+backs up about 13 cm with no rear sensor, rotates about 30 degrees, and resumes. It turns right when left was close,
+otherwise against the way it has been steering for about the last second, otherwise
+left when front-right was close, otherwise toward the side with more room. After 3 tries, cleared by 20 s
 without one, the stage stops. Constants are `RECOVERY_*` in `src/DEFINE.h`. Stages 1,
 4 and 5 do not use it.
 

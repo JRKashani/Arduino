@@ -178,6 +178,8 @@ const int RECOVERY_TURN_STEER = 20;              // rotates on the spot at speed
 const unsigned long RECOVERY_TURN_MS = 900UL;    // about 30 deg
 const unsigned long RECOVERY_WINDOW_MS = 20000UL; // quiet this long clears the tries
 const int RECOVERY_MAX_TRIES = 3;
+const float RECOVERY_TREND_TAU_S = 1.0f;         // recent-steer memory
+const float RECOVERY_TREND_STEER = 5.0f;         // steered harder than this one way: turn the other way
 
 // Manual drive logger (env:manual_drive): PC-led driving while recording.
 const int MANUAL_MAX_SPEED = 120;                // |speed| accepted from the PC

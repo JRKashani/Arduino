@@ -13,6 +13,8 @@ Stage current = STAGE_NONE;
 bool emergencyLatched = false;
 Recovery recovery({RECOVERY_HOLD_MS, RECOVERY_BACK_MS, RECOVERY_TURN_MS,
                    RECOVERY_WINDOW_MS, RECOVERY_MAX_TRIES});
+float steerTrend = 0.0f; // about 1 s low-pass of the steer sent while driving forward
+unsigned long steerTrendMs = 0;
 
 enum class EntryMode : uint8_t { Approach, Settling, CenterDrive };
 EntryMode entryMode = EntryMode::Approach;
@@ -500,10 +502,25 @@ void runRecovery(unsigned long now) {
   driveContinuous(0, recovery.turnLeft() ? RECOVERY_TURN_STEER : -RECOVERY_TURN_STEER);
 }
 
+void updateSteerTrend(unsigned long now) {
+  const float alpha = min(1.0f, (now - steerTrendMs) / 1000.0f / RECOVERY_TREND_TAU_S);
+  steerTrendMs = now;
+  if (appliedSpeed() > 0) steerTrend += alpha * (appliedSteer() - steerTrend);
+}
+
+// Steering that has just carried the robot into something is the thing to undo:
+// the side lasers look past a wall the robot is angled at, so they mislead here.
+bool recoverLeft(const SensorData &d, bool diagBlocked, bool leftBlocked) {
+  if (leftBlocked) return false;
+  if (steerTrend > RECOVERY_TREND_STEER) return false;
+  if (steerTrend < -RECOVERY_TREND_STEER) return true;
+  return diagBlocked || cappedSideCm(d.leftWallValid, d.leftWallCm) >=
+                        cappedSideCm(d.rightWallValid, d.rightWallCm);
+}
+
 void beginRecovery(const SensorData &d, bool diagBlocked, bool leftBlocked, unsigned long now) {
-  const bool left = !leftBlocked &&
-      (diagBlocked || cappedSideCm(d.leftWallValid, d.leftWallCm) >=
-                      cappedSideCm(d.rightWallValid, d.rightWallCm));
+  const bool left = recoverLeft(d, diagBlocked, leftBlocked);
+  steerTrend = 0.0f;
   if (!recovery.begin(left, now)) {
     Serial.println(F("RECOVERY tries used up -> STOP"));
     stopStage();
@@ -533,6 +550,8 @@ void enterLight() {
 void startStage(uint8_t stage) {
   stopMotion();
   recovery.reset();
+  steerTrend = 0.0f;
+  steerTrendMs = millis();
   setStageSensorLogging(stage == STAGE_OPEN || stage == STAGE_FUNNEL);
   emergencyLatched = false;
   if (stage == STAGE_OPEN) {
@@ -580,6 +599,8 @@ void stopStage() {
   setStageSensorLogging(false);
   emergencyLatched = false;
   recovery.reset();
+  steerTrend = 0.0f;
+  steerTrendMs = millis();
   resetWallStage();
   stopMotion();
 }
@@ -592,6 +613,7 @@ void runStageManager() {
   const SensorData &d = latestSensorData();
   const unsigned long now = millis();
   if (recovery.active()) { runRecovery(now); return; }
+  updateSteerTrend(now);
 
   // Safety override: stop if something is close ahead. Latched so we report it
   // once and stay stopped until the path clears.
