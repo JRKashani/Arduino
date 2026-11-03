@@ -244,7 +244,8 @@ void countInnerCorner(unsigned long now) {
 }
 
 bool wadiIsNext() {
-  return innerCornersSeen >= STAGE3_INNER_CORNERS_BEFORE_WADI &&
+  return STAGE3_COUNT_CORNERS &&
+         innerCornersSeen >= STAGE3_INNER_CORNERS_BEFORE_WADI &&
          outerCornersSeen >= STAGE3_OUTER_CORNERS_BEFORE_WADI;
 }
 

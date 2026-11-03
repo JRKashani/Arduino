@@ -131,7 +131,11 @@ without one, the stage stops. Constants are `RECOVERY_*` in `src/DEFINE.h`. Stag
 
 ## 11. Wadi
 
-Stage 3 counts corners because the course order is fixed: after
+Corners are taken wide (`CORNER_STEER` 11, about 30 cm radius, holding front-right at
+40 cm), and any sustained roll in Stage 3, in a corner or not, switches to Stage 4.
+That is how the wadi is found now; corner counting is off (`STAGE3_COUNT_CORNERS`).
+
+With counting on, Stage 3 uses the fixed course order: after
 `STAGE3_INNER_CORNERS_BEFORE_WADI` inner corners and
 `STAGE3_OUTER_CORNERS_BEFORE_WADI` outer ones, the next wall end is the wadi. It then
 enters Stage 4 instead of arcing round. Inner-corner detections closer than 4 s

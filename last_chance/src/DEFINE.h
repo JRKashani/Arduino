@@ -110,7 +110,7 @@ const unsigned long FUNNEL_EXIT_CONFIRM_MS = 500UL;
 const unsigned long ENTRY_MEASURE_SETTLE_MS = 700UL; // refill five front samples
 
 // Stage 3
-const int RIGHT_WALL_FOLLOW_TARGET_MM = 200; // 20 cm from robot center
+const int RIGHT_WALL_FOLLOW_TARGET_MM = 150; // 15 cm from robot center
 const float WALL_FOLLOW_GAIN = 0.10;         // Kp: steer per mm of distance error
 const int WALL_FOLLOW_MAX_STEER = 25;        // clamp on the total (P+D) steer = max turn sharpness
 const float WALL_FOLLOW_DEADBAND_MM = 5.0;   // no P correction within this band (D still acts)
@@ -142,10 +142,10 @@ const int WALL_END_RAW_MM = 500;                 // raw right laser beyond this 
 const int LASER_NO_TARGET_MM = 8000;             // 8190/8191 = no return, not a distance
 const unsigned long WALL_INVALID_HOLD_MS = 800UL; // dropped readings tolerated before turning
 const int CORNER_SPEED = 40;                     // arc around the wall end
-const int CORNER_STEER = 18;
+const int CORNER_STEER = 11;                     // wide arc, about 30 cm radius (18 gave about 18 cm)
 const int CORNER_PIVOT_STEER = 20;               // on the spot; +-20 at speed 0 rotates (logs)
 constexpr float CORNER_PIVOT_FRONT_CM = 35.0f;   // pivot at/below this, from robot center
-const float CORNER_DIAG_TARGET_CM = 30.0f;       // front-right range the arc holds; closer steers left
+const float CORNER_DIAG_TARGET_CM = 40.0f;       // front-right range the arc holds; closer steers left
 const float CORNER_DIAG_GAIN = 1.5f;             // steer per cm of front-right range error
 const float CORNER_REACQUIRE_CM = 50.0f;         // the next wall counts only at/below this
 const float CORNER_PARALLEL_RISE_CM = 1.5f;      // rise above the minimum that means parallel
@@ -200,6 +200,7 @@ const unsigned long WADI_TIMEOUT_MS = 40000UL;
 const int WADI_ENTRY_STEER = -5;                 // gentle right, wall end to first slope (about 8 deg/s)
 const unsigned long WADI_APPROACH_MAX_MS = 8000UL; // no slope by then: stop
 // Stage 3 course order: inner corners, then the wall end is the wadi, not a corner.
+const bool STAGE3_COUNT_CORNERS = false;         // off: wide corners, and tilt alone finds the wadi
 const uint8_t STAGE3_INNER_CORNERS_BEFORE_WADI = 1;
 const uint8_t STAGE3_OUTER_CORNERS_BEFORE_WADI = 0; // wall ends taken as corners first
 const unsigned long STAGE3_INNER_CORNER_GAP_MS = 4000UL; // detections closer than this are one corner
