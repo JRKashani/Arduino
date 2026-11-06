@@ -62,7 +62,7 @@ Short state for the next agent session. Update in place. Long human doc: `HANDOF
 
 ## Next
 
-0. On `course-script`, Sunday on the course: run key 1 with voice notes, then tune `CourseScript.h` from the logs. The likely knobs are `WALL_ARM_*` (if the wall end comes early or late), `WADI_MIN_MS` (if Stage 5 starts inside the wadi), and `LIGHT5_STEER_TRIM`/`LIGHT5_TURN_MS` (if it misses the light).
+0. On `course-script`, Sunday on the course: several key 1 full runs with voice notes. The user wants more full runs to work out the Stage 2 details. Check each stage's log lines (FUNNEL2 exit reason, `WALL3 armed` and wall end at about +9-11 s, the WADI4 slope and flat end, LIGHT5 stop and direction), and run in both a lit and a dark room. User idea, not built: in Stage 4, steer toward the light (relative LDR left/right only). Then tune `CourseScript.h` from the logs. The likely knobs are `WALL_ARM_*` (if the wall end comes early or late), `WADI_MIN_MS` (if Stage 5 starts inside the wadi), and `LIGHT5_STEER_TRIM`/`LIGHT5_TURN_MS` (if it misses the light).
 1. (`auto-drive`) User runs full auto (key 1) with voice notes. Check in `serial.log`: `WALL3 wall found` soon after each Stage 3 start, no `CORNER right` before it, `sustained tilt -> STAGE 4` at the wadi, `LIGHT5 facing the light, balance=` with a sensible peak/low.
 2. If Stage 2 still swings: its PD saturates at +-25 with speed 30 (KD 2.5 on L - R spikes when a laser drops out). Lower KD or raise `STAGE2_MIN_PWM` only with log evidence; the course geometry at the funnel exit is not mapped.
 3. Stage 1 drift: trim 2 is a guess between 0 (right) and 3 (slightly left).
