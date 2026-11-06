@@ -2,7 +2,18 @@
 
 Short state for the next agent session. Update in place. Long human doc: `HANDOFF.md`.
 
-## State (2026-11-03)
+## Branch `course-script` (2026-11-06)
+
+- User request: fork from `auto-drive` with much less robust logic that leans on the fixed course. Fixed: Stage 1 heading (aimed at the funnel exit), funnel shape, wall with its corner, wadi, light direction and distance. Varies: Stage 1 length and room light. The user has no course access until Sunday 2026-11-08, so none of this has run.
+- `src/CourseScript.h` holds every course fact with its data source. The stages are split into `EntryStages`, `WallStage`, `WadiStage` and `LightStage`. `StageManager.cpp` does only the hand-overs, the front stop and recovery. Steps that run out of time move on to the next step instead of stopping.
+- Stage 2: PWM 50, P-only centering (0.3/cm, max 8, deadband 3), with front-right 15 cm steering left 15. Exits on left gone, front 40 cm, or 9 s.
+- Stage 3: the PD follow is unchanged, with no Corner mode. Wall ends are armed at 4 s plus 1.5 s with no corner steering, or at 10 s. The first armed wall end goes to Stage 4 at the mouth. An open-loop replay of all course Stage 3 logs gave the first armed end at +8.5-10.8 s, the true end. The replay script is `armreplay.py` in the session scratchpad.
+- Stage 4: steer -5 for 1.5 s, then straight to the first slope (6 s max, then roll anyway). Steers on roll. Ends only after 10 s on the slopes plus 2 s flat, or 25 s, and then always goes to Stage 5. Flat legs inside the wadi last up to 2 s (all logs).
+- Stage 5: no LDR use. PWM 45 at trim+2. Stops on front 22 cm or front-right 6 cm; front-right within 25 cm and 20 cm under the front steers left 10. Optional pivot `LIGHT5_TURN_MS` (0). In manual runs the light is straight ahead 85-110 cm from the wadi exit. Old auto runs stopped on front-right 10 with the front at 61, too far right.
+- Recovery (Stages 2-3): left close turns right; otherwise left (Stage 3), or the side with more room (Stage 2). The steer-trend rule is gone.
+- Removed from `DEFINE.h` on this branch: `STAGE2_*`, `CORNER_*` arc constants, `STAGE3_*` counting and acquire constants, `LIGHT_*` sweep constants, `RECOVERY_TREND_*`, and the old wadi timeouts.
+
+## State of `auto-drive` (2026-11-03)
 
 - Git root is the parent `Arduino/` folder, not `last_chance/`. Paths from `git ls-files` and the root `.gitignore` are relative to it.
 - Branch `auto-drive`, committed regularly at the user's request, never pushed. Host tests pass (23).
@@ -51,13 +62,14 @@ Short state for the next agent session. Update in place. Long human doc: `HANDOF
 
 ## Next
 
-1. User runs full auto (key 1) with voice notes. Check in `serial.log`: `WALL3 wall found` soon after each Stage 3 start, no `CORNER right` before it, `sustained tilt -> STAGE 4` at the wadi, `LIGHT5 facing the light, balance=` with a sensible peak/low.
+0. On `course-script`, Sunday on the course: run key 1 with voice notes, then tune `CourseScript.h` from the logs. The likely knobs are `WALL_ARM_*` (if the wall end comes early or late), `WADI_MIN_MS` (if Stage 5 starts inside the wadi), and `LIGHT5_STEER_TRIM`/`LIGHT5_TURN_MS` (if it misses the light).
+1. (`auto-drive`) User runs full auto (key 1) with voice notes. Check in `serial.log`: `WALL3 wall found` soon after each Stage 3 start, no `CORNER right` before it, `sustained tilt -> STAGE 4` at the wadi, `LIGHT5 facing the light, balance=` with a sensible peak/low.
 2. If Stage 2 still swings: its PD saturates at +-25 with speed 30 (KD 2.5 on L - R spikes when a laser drops out). Lower KD or raise `STAGE2_MIN_PWM` only with log evidence; the course geometry at the funnel exit is not mapped.
 3. Stage 1 drift: trim 2 is a guess between 0 (right) and 3 (slightly left).
 
 ## Untested on hardware
 
-The tenth change (pitch hand-over, Stage 3 wall acquisition, Stage 5 sweep, recovery order, trim 2).
+All of `course-script`. On `auto-drive`: the tenth change (pitch hand-over, Stage 3 wall acquisition, Stage 5 sweep, recovery order, trim 2).
 
 ## Traps
 

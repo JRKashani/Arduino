@@ -1,5 +1,5 @@
 #include "WadiStage.h"
-#include "DEFINE.h"
+#include "CourseScript.h"
 #include "ImuCapsule.h"
 #include "Log.h"
 #include "MotionCapsule.h"
@@ -12,9 +12,10 @@ unsigned long rollMs = 0;
 unsigned long tiltSinceMs = 0;
 unsigned long flatSinceMs = 0;
 unsigned long wadiStartMs = 0;
+unsigned long slopeStartMs = 0;
 bool tilted = false;
 bool slopeSeen = false; // flat before the first slope is the approach, not the end
-bool crossed = false;
+bool mouthTurn = false;
 
 // Bumps swing the angles by several degrees; a slope holds them.
 void updateRoll(unsigned long now) {
@@ -29,11 +30,38 @@ void updateRoll(unsigned long now) {
 // The robot meets the wadi nose first, so pitch shows it before roll does.
 float tiltDeg() { return max(fabs(rollFiltDeg), fabs(pitchFiltDeg)); }
 
-bool wadiFinished(unsigned long now) {
-  if (!slopeSeen) return now - wadiStartMs >= WADI_APPROACH_MAX_MS;
+void beginSlopes(unsigned long now, const __FlashStringHelper *why) {
+  slopeSeen = true;
+  slopeStartMs = flatSinceMs = now;
+  Serial.print(F("WADI4 ")); Serial.println(why);
+}
+
+// Wall end to the first slope: bear right into the mouth, then straight.
+void findSlope(unsigned long now) {
+  if (tiltDeg() >= WADI_ENTRY_TILT_DEG) { beginSlopes(now, F("first slope")); return; }
+  if (now - wadiStartMs >= WADI_FIND_MAX_MS) { beginSlopes(now, F("no slope yet, steering on roll anyway")); return; }
+  const bool bearing = mouthTurn && now - wadiStartMs < WADI_MOUTH_MS;
+  driveContinuous(WADI_SPEED, bearing ? WADI_MOUTH_STEER : 0);
+}
+
+// Flat legs inside the wadi are short, so flat only ends it after the known crossing time.
+bool crossed(unsigned long now) {
   if (tiltDeg() >= TILT_TOLERANCE_DEG) flatSinceMs = now;
-  return now - flatSinceMs >= FLAT_DURATION_REQUIRED_MS ||
-         now - wadiStartMs >= WADI_TIMEOUT_MS;
+  const unsigned long onSlopes = now - slopeStartMs;
+  if (onSlopes >= WADI_MAX_MS) { Serial.println(F("WADI4 crossing time up -> STAGE 5")); return true; }
+  if (onSlopes < WADI_MIN_MS || now - flatSinceMs < WADI_FLAT_END_MS) return false;
+  Serial.println(F("WADI4 flat after the slopes -> STAGE 5"));
+  return true;
+}
+
+// Negative roll = right side low = riding the left slope, so steer right.
+void steerOnRoll() {
+  const int steer = steerFromRoll(rollFiltDeg, ROLL_CORRECTION_GAIN, WADI_ROLL_DEADBAND_DEG, WADI_MAX_STEER);
+  driveContinuous(WADI_SPEED, steer);
+  STAGE_LOG(
+    Serial.print(F("WADI4 roll=")); Serial.print(rollFiltDeg, 1);
+    Serial.print(F(" pitch=")); Serial.print(pitchFiltDeg, 1);
+    Serial.print(F(" steer=")); Serial.println(steer));
 }
 } // namespace
 
@@ -52,36 +80,16 @@ bool wadiTiltConfirmed(unsigned long now) {
   return tilted && now - tiltSinceMs >= WADI_TILT_CONFIRM_MS;
 }
 
-void startWadi(unsigned long now) {
-  wadiStartMs = now;
-  flatSinceMs = now;
-  rollMs = now;
+void startWadi(unsigned long now, bool atWallEnd) {
+  wadiStartMs = flatSinceMs = rollMs = now;
   slopeSeen = false;
-  crossed = false;
+  mouthTurn = atWallEnd;
 }
-
-bool wadiCrossed() { return crossed; }
 
 bool runWadi(unsigned long now) {
   updateRoll(now);
-  if (!slopeSeen && tiltDeg() >= WADI_ENTRY_TILT_DEG) {
-    slopeSeen = true;
-    flatSinceMs = now;
-    Serial.println(F("WADI4 first slope"));
-  }
-  if (wadiFinished(now)) {
-    crossed = slopeSeen && now - flatSinceMs >= FLAT_DURATION_REQUIRED_MS;
-    Serial.println(crossed ? F("WADI4 flat after the slopes -> done")
-                           : (slopeSeen ? F("WADI4 timed out -> STOP") : F("WADI4 no slope -> STOP")));
-    return false;
-  }
-  if (!slopeSeen) { driveContinuous(STAGE4_CLIMB_SPEED, WADI_ENTRY_STEER); return true; }
-  // Negative roll = right side low = riding the left slope, so steer right.
-  const int steer = steerFromRoll(rollFiltDeg, ROLL_CORRECTION_GAIN,
-                                  WADI_ROLL_DEADBAND_DEG, WADI_MAX_STEER);
-  driveContinuous(STAGE4_CLIMB_SPEED, steer);
-  STAGE_LOG(
-    Serial.print(F("WADI4 roll=")); Serial.print(rollFiltDeg, 1);
-    Serial.print(F(" steer=")); Serial.println(steer));
+  if (!slopeSeen) { findSlope(now); return true; }
+  if (crossed(now)) return false;
+  steerOnRoll();
   return true;
 }

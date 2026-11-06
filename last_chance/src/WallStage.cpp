@@ -1,0 +1,188 @@
+#include "WallStage.h"
+#include "CourseScript.h"
+#include "Log.h"
+#include "MotionCapsule.h"
+#include "StageManager.h"
+#include "WadiStage.h"
+#include <Control.h>
+
+namespace {
+// Script position: wall ends count only once the inner corner is behind.
+unsigned long wallStartMs = 0;
+unsigned long cornerLastMs = 0;
+bool armed = false;
+bool endReached = false;
+// Following state, reset after a recovery.
+bool acquired = false;     // wall read close since the start or the last recovery
+bool cornerActive = false; // inside-corner steering on
+bool derivInit = false;
+float prevErrorMm = 0.0f;
+unsigned long prevDerivMs = 0;
+float dErrFilt = 0.0f;     // low-passed approach rate, mm/s
+int lastSteer = 0;
+unsigned long lastSteerMs = 0;
+unsigned long usableMs = 0;
+unsigned long validMs = 0;
+unsigned long farSinceMs = 0;
+uint8_t farCount = 0;
+
+void resetFollow(unsigned long now) {
+  acquired = false;
+  cornerActive = false;
+  derivInit = false;
+  dErrFilt = 0.0f;
+  lastSteer = 0;
+  lastSteerMs = now;
+  usableMs = validMs = farSinceMs = now;
+  farCount = 0;
+}
+
+// The raw reading reacts at once; the filtered one lags by several samples.
+// A no-target code is a glancing beam, not a far wall.
+bool rightReadsFar(const SensorData &d) {
+  return d.rightRawMm >= WALL_END_RAW_MM && d.rightRawMm < LASER_NO_TARGET_MM;
+}
+
+bool rightUsable(const SensorData &d) { return d.rightWallValid && !rightReadsFar(d); }
+
+void updateAcquired(const SensorData &d) {
+  if (acquired || !rightUsable(d) || d.rightWallCm > WALL_ACQUIRE_CM) return;
+  acquired = true;
+  Serial.println(F("WALL3 wall found"));
+}
+
+// The funnel exit leaves the robot angled with the wall far: ease toward it.
+float wallErrorMm(const SensorData &d) {
+  if (!rightUsable(d)) return WALL_LOST_ERR_MM;
+  const float errorMm = d.rightWallCm * 10.0f - (float)RIGHT_WALL_FOLLOW_TARGET_MM;
+  return acquired ? errorMm : min(errorMm, WALL_LOST_ERR_MM);
+}
+
+// A wall closing in ahead (nose) or ahead-right (45 deg) steers away early.
+int cornerSteer(const SensorData &d) {
+  const int front = d.frontValid
+      ? rampByProximity(d.frontCm, CORNER_FRONT_START_CM, CORNER_FRONT_FULL_CM, CORNER_MAX_STEER) : 0;
+  const int diag = d.rightDiagValid
+      ? rampByProximity(d.rightDiagCm, CORNER_R45_START_CM, CORNER_R45_FULL_CM, CORNER_MAX_STEER) : 0;
+  return max(front, diag);
+}
+
+void updateArmed(int corner, unsigned long now) {
+  if (corner > 0) cornerLastMs = now;
+  if (armed) return;
+  const unsigned long elapsed = now - wallStartMs;
+  if (elapsed < WALL_ARM_MAX_MS &&
+      (elapsed < WALL_ARM_MIN_MS || now - cornerLastMs < WALL_CORNER_QUIET_MS)) return;
+  armed = true;
+  Serial.print(F("WALL3 armed: inner corner behind after ")); Serial.print(elapsed);
+  Serial.println(F("ms"));
+}
+
+// Leaving the inner corner the left yaw sweeps the laser out for up to a
+// second, so a far reading during a left turn must last before it counts.
+bool wallEnded(const SensorData &d, unsigned long now) {
+  if (d.rightWallValid) validMs = now;
+  const bool far = rightReadsFar(d);
+  if (!far) farSinceMs = now;
+  farCount = far && farCount < 255 ? farCount + 1 : 0;
+  const bool confirmed = lastSteer > 0 ? now - farSinceMs >= WALL_END_LEFT_HOLD_MS
+                                       : farCount >= WALL_LOST_CONFIRM_COUNT;
+  return confirmed || now - validMs >= WALL_INVALID_HOLD_MS;
+}
+
+void updateDerivative(float errorMm, float maxRate, unsigned long now) {
+  if (!derivInit) {
+    derivInit = true;
+    prevErrorMm = errorMm;
+    prevDerivMs = now;
+    dErrFilt = 0.0f;
+  } else if (now - prevDerivMs >= WALL_FOLLOW_DERIV_INTERVAL_MS) {
+    const float dt = (now - prevDerivMs) / 1000.0f;
+    const float raw = constrain((errorMm - prevErrorMm) / dt, -maxRate, maxRate);
+    dErrFilt = WALL_FOLLOW_DERIV_LPF_ALPHA * raw + (1.0f - WALL_FOLLOW_DERIV_LPF_ALPHA) * dErrFilt;
+    prevErrorMm = errorMm;
+    prevDerivMs = now;
+  }
+}
+
+// Positive steer goes away from the right wall, so a far wall (error > 0) needs
+// negative steer. Dead-zone help only while correcting the distance.
+int pdSteer(float errorMm, unsigned long now) {
+  const int planned = adjustedSpeed(DRIVE_SPEED);
+  const float scale = speedGainScale(planned, DRIVE_SPEED, WALL_GAIN_SCALE_MIN, WALL_GAIN_SCALE_MAX);
+  updateDerivative(errorMm, WALL_FOLLOW_DERR_MAX_MMPS * max(planned, DRIVE_SPEED) / DRIVE_SPEED, now);
+  const int corr = steerFromPD(errorMm, dErrFilt, WALL_FOLLOW_GAIN * scale,
+                               WALL_FOLLOW_DERIV_GAIN * scale, WALL_FOLLOW_MAX_STEER,
+                               WALL_FOLLOW_DEADBAND_MM);
+  return fabs(errorMm) > WALL_FOLLOW_DEADBAND_MM ? compensateDeadzone(-corr, STEER_DEADZONE_COMP) : -corr;
+}
+
+void logCorner(const SensorData &d, int corner) {
+  if ((corner > 0) == cornerActive) return;
+  cornerActive = corner > 0;
+  if (!cornerActive) { Serial.println(F("WALL3 corner cleared")); return; }
+  Serial.print(F("WALL3 inside corner ahead: front="));
+  if (d.frontValid) Serial.print(d.frontCm, 1); else Serial.print(F("--"));
+  Serial.print(F("cm r45="));
+  if (d.rightDiagValid) Serial.print(d.rightDiagCm, 1); else Serial.print(F("--"));
+  Serial.println(F("cm"));
+}
+
+void logFollow(const SensorData &d, float errorMm, int corner, int speed) {
+  STAGE_LOG(
+    Serial.print(F("WALL3 rWall=")); Serial.print(d.rightWallCm, 1);
+    Serial.print(F("cm err=")); Serial.print(errorMm, 0);
+    Serial.print(F("mm dErr=")); Serial.print(dErrFilt, 0);
+    Serial.print(F(" steer=")); Serial.print(lastSteer);
+    Serial.print(F(" crn=")); Serial.print(corner);
+    Serial.print(F(" spd=")); Serial.print(speed);
+    Serial.print(F(" armed=")); Serial.println(armed));
+}
+
+// While a corner is ahead the more-away command wins, so the D term cannot
+// cancel the turn; with none, PD alone, so it can still steer toward the wall.
+void followWall(const SensorData &d, int corner, unsigned long now) {
+  const float errorMm = wallErrorMm(d);
+  const int pd = pdSteer(errorMm, now);
+  const int target = constrain(corner > 0 ? max(pd, corner) : pd,
+                               -WALL_FOLLOW_MAX_STEER, WALL_FOLLOW_MAX_STEER);
+  lastSteer = slewLimit(lastSteer, target, WALL_FOLLOW_STEER_SLEW_PER_S, (now - lastSteerMs) / 1000.0f);
+  lastSteerMs = now;
+  logCorner(d, corner);
+  const int speed = scaleSpeedBySteer(DRIVE_SPEED, WALL_FOLLOW_MIN_SPEED, lastSteer, WALL_FOLLOW_MAX_STEER);
+  driveContinuous(speed, lastSteer);
+  logFollow(d, errorMm, corner, speed);
+}
+
+uint8_t toWadi(bool atEnd, const __FlashStringHelper *why) {
+  endReached = atEnd;
+  Serial.print(F("WALL3 ")); Serial.print(why); Serial.println(F(" -> STAGE 4"));
+  return STAGE_WADI;
+}
+} // namespace
+
+void startWall(unsigned long now) {
+  wallStartMs = cornerLastMs = now;
+  armed = false;
+  endReached = false;
+  resetFollow(now);
+  resetWadiTilt();
+}
+
+void resumeWall(unsigned long now) { resetFollow(now); }
+
+bool wallEndReached() { return endReached; }
+
+uint8_t runWall(const SensorData &d, unsigned long now) {
+  if (wadiTiltConfirmed(now)) return toWadi(false, F("sustained tilt"));
+  const int corner = cornerSteer(d);
+  updateArmed(corner, now);
+  updateAcquired(d);
+  const bool ended = wallEnded(d, now);
+  if (armed && ended) return toWadi(true, F("wall end"));
+  if (now - wallStartMs >= WALL_MAX_MS) return toWadi(true, F("wall time up"));
+  if (rightUsable(d)) usableMs = now;
+  else if (corner == 0 && now - usableMs < WALL_INVALID_HOLD_MS) return STAGE_WALL; // keep the last command
+  followWall(d, corner, now);
+  return STAGE_WALL;
+}

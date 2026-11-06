@@ -1,0 +1,64 @@
+#ifndef COURSE_SCRIPT_H
+#define COURSE_SCRIPT_H
+
+// The course, as a script. Everything here is a fixed fact of the course,
+// taken from the manual full runs (manual_sessions/20261101T10*) and the full
+// auto runs (auto_sessions/20261103T11*). Only the length of Stage 1 and the
+// room light change between runs, so each stage plays its part of the script
+// and uses the sensors mainly to see where a step ends. Times are at the
+// speeds given here; change a speed and its times with it.
+
+#include "DEFINE.h"
+
+// Stage 2: the funnel. Stage 1 arrives aimed down it, so this only has to keep
+// going: L + R narrows from about 80 to 40-47 cm, then the left wall ends and
+// the inner-corner wall stands about 30 cm ahead.
+const int FUNNEL_PWM = 50;
+const int FUNNEL_STEER_TRIM = STAGE1_STEER_TRIM;
+const float FUNNEL_KP = 0.3f;                 // steer per cm of L - R, no D term
+const float FUNNEL_DEADBAND_CM = 3.0f;
+const int FUNNEL_MAX_STEER = 8;               // about 16 deg/s: holds the axis, cannot spin
+const float FUNNEL_SIDE_CAP_CM = 40.0f;       // farther or no return counts as this
+const float FUNNEL_DIAG_CM = 15.0f;           // front-right this close: the exit corner
+const int FUNNEL_DIAG_STEER = 15;             // left, away from it
+const float FUNNEL_NARROW_CM = 70.0f;         // L + R: the wide mouth is past
+const float FUNNEL_FRONT_END_CM = 40.0f;      // the inner-corner wall ahead: Stage 3 turns there
+const unsigned long FUNNEL_EXIT_MS = 500UL;   // left gone this long with the right valid
+const unsigned long FUNNEL_MAX_MS = 9000UL;   // manual 3.3-8.5 s; then Stage 3 anyway
+
+// Stage 3: from the funnel exit the right wall runs into one inner corner (about
+// 90 deg left, front falls to 28 cm), then 60-90 cm of straight wall to its end.
+// The first wall end after the corner is the wadi, never a corner to go round.
+const float WALL_LOST_ERR_MM = 100.0f;        // a far or missing wall steers like this error
+const float WALL_ACQUIRE_CM = 35.0f;          // until the wall reads this close, errors are capped too
+const unsigned long WALL_ARM_MIN_MS = 4000UL; // wall ends ignored before this
+const unsigned long WALL_CORNER_QUIET_MS = 1500UL; // and until corner steering has been off this long
+const unsigned long WALL_ARM_MAX_MS = 10000UL;     // armed by now anyway; the end came at +9 to +11.5 s
+const unsigned long WALL_MAX_MS = 25000UL;    // no wall end by then: head for the wadi anyway
+
+// Stage 4: the wadi mouth is 30-45 deg right of the wall end, the slopes
+// zigzag, and crossing them takes 11-16 s at speed 50 from the first slope.
+// Flat legs inside last up to 2 s; the last slope ends 12.8-18.8 s in (auto).
+const int WADI_SPEED = 50;
+const int WADI_MOUTH_STEER = -5;              // manual: -5 for 1-2 s after the wall end
+const unsigned long WADI_MOUTH_MS = 1500UL;
+const unsigned long WADI_FIND_MAX_MS = 6000UL; // no slope by then: steer on roll anyway
+const unsigned long WADI_MIN_MS = 10000UL;    // from the first slope, before flat can end it
+const unsigned long WADI_FLAT_END_MS = 2000UL;
+const unsigned long WADI_MAX_MS = 25000UL;    // from the first slope, then Stage 5 anyway
+
+// Stage 5: from the wadi exit the light stands straight ahead, 85-110 cm away.
+// The front sensor sees its base the whole way (manual: 90 cm down to 16) and
+// the manual runs held a slight left. No light sensor: the room light changes.
+const int LIGHT5_TURN_STEER = 20;             // optional pivot first, positive = left
+const unsigned long LIGHT5_TURN_MS = 0UL;     // 0 = none; about 2.2 s per 90 deg
+const int LIGHT5_PWM = 45;                    // about 11 cm/s
+const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM + 2; // straight, plus the slight left the manual runs held
+const float LIGHT5_STOP_FRONT_CM = LIGHT_STOP_FRONT_CM; // 12 cm from the nose
+const float LIGHT5_SIDE_GAP_CM = 20.0f;       // front-right this far under the front: not the target
+const float LIGHT5_SIDE_CM = 25.0f;           // and this close: steer left past it
+const int LIGHT5_SIDE_STEER = 10;
+const float LIGHT5_CONTACT_CM = 6.0f;         // front-right this close: stop
+const unsigned long LIGHT5_MAX_MS = 15000UL;  // about 165 cm
+
+#endif  // COURSE_SCRIPT_H

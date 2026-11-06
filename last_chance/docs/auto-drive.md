@@ -24,9 +24,11 @@ Put the robot at the start of a stage and press its number:
 
 | Key | Starts | Then |
 |---|---|---|
-| **1** | Open area | continues to Stage 2, then Stage 3 |
-| **2** | Funnel, robot already aligned | continues to Stage 3 |
-| **3** | Right-wall follow | stops when the wall search times out |
+| **1** | Open area | continues through every stage to the light |
+| **2** | Funnel, robot aimed down it | continues to Stage 3 onward |
+| **3** | Right-wall follow | continues to Stage 4, then Stage 5 |
+| **4** | Wadi | continues to Stage 5 |
+| **5** | Light | stops at the light |
 
 ## 3. Overrides
 
@@ -58,8 +60,9 @@ Limits of the overrides:
 ## 4. Safety
 
 - **Watchdog:** if the PC goes silent for 0.6 s the stage stops by itself.
-- **Front stop:** always on during stages and cannot be turned off here. Stages 1
-  and 2 cancel on it; Stage 3 waits and resumes when the path clears.
+- **Front stop:** cannot be turned off here. Stages 2 and 3 back up and turn on it
+  (section 10). Stage 4 waits and resumes when the path clears. Stages 1 and 5 end
+  on their own front distance.
 - The stop only acts on a valid front reading, so keep a hand ready. Space always stops.
 
 ## 5. Files
@@ -78,95 +81,82 @@ Extra sample fields:
 `serial.log` keeps every stage decision line. `summarize` and `plot` work on these
 sessions too; leave out `--full-only`, which looks for segments 1 to 5.
 
-## 6. Funnel exit
+## 6. The course script (branch `course-script`)
 
-Stage 2 hands off to Stage 3 when the left laser has been invalid for 0.5 s with
-the right laser valid (`FUNNEL_EXIT_CONFIRM_MS`). On the 8 post-fix manual runs this
-fired about 1 s into segment 3 in 7 runs, and 3.4 s before it in one run.
+This branch drives the course as a script. Every fixed fact of the course is a
+constant in `src/CourseScript.h`, taken from the manual full runs
+(`manual_sessions/20261101T10*`) and the full auto runs
+(`auto_sessions/20261103T11*`). Only the length of Stage 1 and the room light
+change between runs. Each stage plays its part and uses the sensors mainly to see
+where a step ends. When a step runs out of time the script goes on to the next
+step instead of stopping. Space always stops.
+
+Times in the script hold at the speeds given there. If you change a speed, change
+its times with it.
 
 ## 7. Speed and wall gains
 
 Stage 3 scales its wall-following gains with speed, including the W/S change:
 `DRIVE_SPEED / speed`, limited to 0.5-1.5 (`WALL_GAIN_SCALE_*` in `src/DEFINE.h`).
-At speed 50 nothing changes; at 80 the gains are 0.625 of their tuned values.
 
-## 8. Outside corners
-
-Stage 3 assumes no corner angle. Three far raw right-laser readings in a row, or
-0.8 s with no valid reading, mean the wall has ended. The robot then arcs, steering
-on the front-right sensor to hold about 30 cm from whatever surface it sees there:
-right while that side is open, left when something closes in. With the front within
-35 cm (raw reading included) it pivots on the spot, away from the front-right side if
-that is blocked. The front stop is off for this step. It returns to wall following
-when the right range to the next wall, within 50 cm, stops falling. With no wall
-after 8 s it stops. Constants are `CORNER_*` in `src/DEFINE.h`.
-
-Far readings while steering left do not count unless they last 1.2 s
-(`WALL_END_LEFT_HOLD_MS`). Leaving an inside corner the left yaw sweeps the laser
-out for up to 0.7 s, and turning right there aims the robot at the next wall.
-
-No wall end counts until the right wall has read 35 cm or closer, or for 3 s, after
-each Stage 3 start or recovery (`STAGE3_ACQUIRE_*`). Until then a far or missing
-wall steers as a 10 cm error, and a close front still turns left. The robot
-leaves the funnel turning left with the right wall far; reading that as a wall
-end made it pivot right, back toward the funnel.
-
-## 9. Entry stages
+## 8. Stages 1 and 2
 
 Aim the robot down the funnel before starting Stage 1. It drives straight at PWM 60,
-with `STAGE1_STEER_TRIM` as its only steering, and does no centering. It hands over to
-Stage 2, without stopping, when L + R reaches 85 cm, front-right reaches 18 cm, or the
-front reaches 30 cm. A missing front echo is normal on the way. With no funnel after
-15 s it stops. The front stop does not apply here, since Stage 2 can recover.
+with `STAGE1_STEER_TRIM` as its only steering. It hands over to Stage 2, without
+stopping, when L + R reaches 85 cm, front-right reaches 18 cm, or the front reaches
+30 cm. With no funnel after 15 s it stops.
 
-Stage 2 steers continuously on L - R, with each side capped at 45 cm and a missing
-side counted as 45. The front-right sensor adds left steer as in Stage 3. It stops
-only after 3 s with neither side. The funnel exit counts only after L + R has been at
-or under 70 cm, because the wide mouth also loses the left laser.
+Stage 2 keeps going at PWM 50 with a gentle pull to the middle: 0.3 steer per cm of
+L - R, nothing within 3 cm, at most 8 (about 16 deg/s, too little to spin). Each side
+counts as 40 cm at most or with no return. Front-right within 15 cm steers left 15.
+It hands over to Stage 3 after L + R has been at or under 70 cm, when the left wall
+has been gone for 0.5 s with the right still seen, or when the front reads 40 cm (the
+corner wall). After 9 s it hands over anyway (manual runs: 3.3-8.5 s).
+
+## 9. Stage 3
+
+The right wall runs from the funnel exit into one inner corner, about 90 degrees left
+with the front falling to about 28 cm. Then 60-90 cm of straight wall run to its end,
+and the wadi mouth is 30-45 degrees right of that end. The robot follows the wall at
+`RIGHT_WALL_FOLLOW_TARGET_MM` with the PD controller, and steers away early from a
+wall ahead or ahead-right.
+
+Wall ends do not count until it is armed: 4 s into the stage and 1.5 s with no
+corner steering, or 10 s in. The first wall end after that is the wadi, never a
+corner to go round, and Stage 4 starts at the mouth. There is no outside-corner arc
+on this branch. Until the wall has read 35 cm or closer, a far or missing wall steers
+as a 10 cm error. Sustained tilt hands over to Stage 4 at any time. After 25 s with
+no wall end, Stage 4 starts anyway.
+
+A replay of this rule over every logged Stage 3 run on the course found the first
+armed wall end 8.5-10.8 s in, where the wall really ends, and none at the funnel
+exit.
 
 ## 10. Reverse recovery
 
-Stage 3, and Stage 2 while centering, recover instead of freezing. The trigger is the
-front stop, front-right at or under 10 cm, or left at or under 12 cm, held for 0.2 s;
-the front stop stays off during a corner, but the other two still count. The robot
-backs up about 13 cm with no rear sensor, rotates about 30 degrees, and resumes. It turns right when left was close,
-otherwise left when front-right was close, otherwise against the way it has been
-steering for about the last second, otherwise toward the side with more room. After 3 tries, cleared by 20 s
-without one, the stage stops. Constants are `RECOVERY_*` in `src/DEFINE.h`. Stages 1,
-4 and 5 do not use it.
+Stages 2 and 3 back up and turn about 30 degrees when blocked for 0.2 s: the front
+stop, front-right at or under 10 cm, or left at or under 12 cm. The turn is right if
+the left was close, otherwise left: in Stage 3 the wall is on the right, and in
+Stage 2 left means the side with more room. After 3 tries, cleared by 20 s without
+one, the stage stops. Constants are `RECOVERY_*` in `src/DEFINE.h`.
 
-## 12. Light (Stage 5)
+## 11. Stage 4, the wadi
 
-Stage 4 hands over after 3 s flat following its slopes, or press 5. In a lit room
-both LDRs read 780-980 of 1023 and the lamp adds only about 10%, and the mismatch
-between them changes with the light, so a fixed offset does not work. The robot
-first pivots about 60 degrees right, 120 left, then right again until the summed
-brightness is back within 15% of the swept range from its peak. It takes left - right there as the
-balance, then drives at speed 40 and steers when left - right is more than 80 off
-that balance. With under 30 counts of contrast in the sweep it falls back to the
-old 190 offset. It stops 12 cm from its nose (front 22 cm from center) or at
-front-right 10 cm, and gives up after 30 s, sweep included. The front stop and
-recovery are off here. Constants are `LIGHT_*` in `src/DEFINE.h`.
+From a wall end the robot bears right at steer -5 for 1.5 s, the way the manual runs
+did, then drives straight at 50 until roll or pitch holds 6 degrees for 0.3 s. On the
+slopes it steers on roll: steer = roll times `ROLL_CORRECTION_GAIN`, up to 18.
+Negative roll means the right side is low. Crossing takes 11-16 s from the first
+slope, and flat legs inside last up to 2 s. So flat ends it only after 10 s on the
+slopes, once it has held 2 s. After 25 s it goes on anyway. With no slope 6 s after
+the wall end it starts steering on roll regardless. Then Stage 5 starts.
 
-## 11. Wadi
+## 12. Stage 5, the light
 
-Corners are taken wide (`CORNER_STEER` 11, about 30 cm radius, holding front-right at
-40 cm), and any sustained tilt in Stage 3, in a corner or not, switches to Stage 4.
-That is how the wadi is found now; corner counting is off (`STAGE3_COUNT_CORNERS`).
-
-With counting on, Stage 3 uses the fixed course order: after
-`STAGE3_INNER_CORNERS_BEFORE_WADI` inner corners and
-`STAGE3_OUTER_CORNERS_BEFORE_WADI` outer ones, the next wall end is the wadi. It then
-enters Stage 4 instead of arcing round. Inner-corner detections closer than 4 s
-together count as one corner. Stage 4 drives in at speed 50 with `WADI_ENTRY_STEER`
-(-5, a gentle right) until the first slope, and stops if none comes within 8 s.
-
-The lasers see over the wadi sides, so Stage 4 runs on the IMU. Stage 3 hands over
-when roll or pitch, each low-passed at 0.4 s, holds 6 degrees for 0.3 s, including
-after a corner search has timed out. The robot meets the wadi nose first, so pitch
-shows it 1-2 s before roll. In every Stage 3 log so far this fired only at the wadi.
-The first slope and the flat end use roll and pitch too. Key 4 starts it directly.
-Negative roll means the right side is low, so the robot is on the left slope and
-steers right: steer = roll times `ROLL_CORRECTION_GAIN`, up to 18. It drives at 50
-and stops after 5 s flat or 40 s. In a tilt the low-side laser reads the floor at
-about 46 cm, which is not a wall.
+From the wadi exit the light stands straight ahead, 85-110 cm away. The front sensor
+sees the base the whole way: 90 cm down to 16 in the manual runs, which held a slight
+left. So the robot drives at PWM 45, at the Stage 1 trim plus 2. It stops when the
+front reads 22 cm from center (12 cm from the nose) or front-right reads 6 cm. When
+front-right is within 25 cm and at least 20 cm under the front, something off to the
+right is not the target, and it steers left 10 past it. The LDRs are only logged,
+since the room light changes. `LIGHT5_TURN_MS` adds a timed pivot first if the course
+needs one (0 = none). It stops after 15 s.

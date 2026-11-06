@@ -59,7 +59,6 @@ const unsigned long SENSOR_TELEMETRY_INTERVAL_MS = 300UL;
 // LDR pins and calibration offset
 const uint8_t LDR_RIGHT_PIN = A3;
 const uint8_t LDR_LEFT_PIN = A4;
-const int LIGHT_SENSOR_OFFSET = 190;              // right LDR reads about this much higher far from the light (manual runs)
 
 // ADXL335 pins and empirical calibration weights passed to ADXL335_IMU.
 // Each zero ratio is the axis voltage / 3.3 V rail at zero g.
@@ -94,20 +93,7 @@ const int STAGE1_STEER_TRIM = 2;                 // constant steer; positive = l
 const unsigned long STAGE1_MAX_MS = 15000UL;     // about 2.3 m; no funnel by then means stop
 const float STAGE1_FUNNEL_WIDTH_CM = 85.0f;      // L + R: at the funnel; stray left spikes read 130+
 const float STAGE1_DIAG_STOP_CM = 18.0f;         // front-right this close also ends it
-// Stage 2: continuous funnel centering.
-const int STAGE2_DRIVE_PWM = 50;
-const int STAGE2_MIN_PWM = 30;                    // while steering hard
-const float STAGE2_CENTER_KP = 0.5f;             // steer per cm of L - R
-const float STAGE2_CENTER_KD = 2.5f;             // steer per cm/s of L - R; replay turned right 1.5 s sooner
-const float STAGE2_RATE_MAX_CMPS = 30.0f;
-const float STAGE2_DEADBAND_CM = 1.0f;
-const int STAGE2_MAX_STEER = 25;                 // as Stage 3; 15 turned too wide
-const float STAGE2_NARROW_WIDTH_CM = 70.0f;      // L + R: the wide mouth is past
-const float STAGE2_SIDE_CAP_CM = 45.0f;          // farther or no return counts as this
-const unsigned long STAGE2_BLIND_MAX_MS = 3000UL; // straight with neither side, then stop
-// Funnel exit: left laser invalid this long with the right laser valid (8 manual runs).
-const unsigned long FUNNEL_EXIT_CONFIRM_MS = 500UL;
-const unsigned long ENTRY_MEASURE_SETTLE_MS = 700UL; // refill five front samples
+// Stages 2-5 follow the course script in CourseScript.h.
 
 // Stage 3
 const int RIGHT_WALL_FOLLOW_TARGET_MM = 150; // 15 cm from robot center
@@ -134,22 +120,12 @@ const float WALL_FOLLOW_STEER_SLEW_PER_S = 150.0f; // max steer change per secon
 // Steering dead zone: |steer| below ~5 barely turns the robot (friction/caster),
 // seen as parallel travel at +-4 cm offset. Added only when correcting distance.
 const int STEER_DEADZONE_COMP = 4;
-// Outside corner: turn right until the right laser shows the robot is parallel
-// to the next wall. No angle is assumed, so any corner up to about 135 deg works.
+// Wall end: the first one after the inner corner is the wadi mouth (CourseScript.h).
 const uint8_t WALL_LOST_CONFIRM_COUNT = 3;       // consecutive far raw readings = wall ended
 const unsigned long WALL_END_LEFT_HOLD_MS = 1200UL; // far time that counts during a left turn
 const int WALL_END_RAW_MM = 500;                 // raw right laser beyond this is past the wall end
 const int LASER_NO_TARGET_MM = 8000;             // 8190/8191 = no return, not a distance
 const unsigned long WALL_INVALID_HOLD_MS = 800UL; // dropped readings tolerated before turning
-const int CORNER_SPEED = 40;                     // arc around the wall end
-const int CORNER_STEER = 11;                     // wide arc, about 30 cm radius (18 gave about 18 cm)
-const int CORNER_PIVOT_STEER = 20;               // on the spot; +-20 at speed 0 rotates (logs)
-constexpr float CORNER_PIVOT_FRONT_CM = 35.0f;   // pivot at/below this, from robot center
-const float CORNER_DIAG_TARGET_CM = 40.0f;       // front-right range the arc holds; closer steers left
-const float CORNER_DIAG_GAIN = 1.5f;             // steer per cm of front-right range error
-const float CORNER_REACQUIRE_CM = 50.0f;         // the next wall counts only at/below this
-const float CORNER_PARALLEL_RISE_CM = 1.5f;      // rise above the minimum that means parallel
-const unsigned long CORNER_TIMEOUT_MS = 8000UL;  // no wall by then: stop
 // Inside corner anticipation: steer away as a wall closes in ahead.
 // front: center-relative nose distance. r45: raw slant of the right-45 sensor;
 // on a straight wall at 30 cm it reads ~(30-5.5)*sqrt(2) = ~35 cm.
@@ -178,8 +154,6 @@ const int RECOVERY_TURN_STEER = 20;              // rotates on the spot at speed
 const unsigned long RECOVERY_TURN_MS = 900UL;    // about 30 deg
 const unsigned long RECOVERY_WINDOW_MS = 20000UL; // quiet this long clears the tries
 const int RECOVERY_MAX_TRIES = 3;
-const float RECOVERY_TREND_TAU_S = 1.0f;         // recent-steer memory
-const float RECOVERY_TREND_STEER = 5.0f;         // steered harder than this one way: turn the other way
 
 // Manual drive logger (env:manual_drive): PC-led driving while recording.
 const int MANUAL_MAX_SPEED = 120;                // |speed| accepted from the PC
@@ -193,41 +167,14 @@ const int AUTO_MAX_STAGE = 5;                    // highest implemented stage
 // Stage 4
 const float TILT_TOLERANCE_DEG = 5.0;            // below this counts as flat
 const float ROLL_CORRECTION_GAIN = 1.0;          // steer per degree, as the manual runs
-const int STAGE4_CLIMB_SPEED = 50;
-const unsigned long FLAT_DURATION_REQUIRED_MS = 3000UL; // flat legs inside last about 2 s
 const float WADI_ROLL_TAU_S = 0.4f;              // roll low-pass
 const float WADI_ENTRY_TILT_DEG = 6.0f;          // flat floor peaks under 5 filtered
 const unsigned long WADI_TILT_CONFIRM_MS = 300UL;
 const float WADI_ROLL_DEADBAND_DEG = 2.0f;
 const int WADI_MAX_STEER = 18;
-const unsigned long WADI_TIMEOUT_MS = 40000UL;
-const int WADI_ENTRY_STEER = -5;                 // gentle right, wall end to first slope (about 8 deg/s)
-const unsigned long WADI_APPROACH_MAX_MS = 8000UL; // no slope by then: stop
-// Stage 3 course order: inner corners, then the wall end is the wadi, not a corner.
-const bool STAGE3_COUNT_CORNERS = false;         // off: wide corners, and tilt alone finds the wadi
-const uint8_t STAGE3_INNER_CORNERS_BEFORE_WADI = 1;
-const uint8_t STAGE3_OUTER_CORNERS_BEFORE_WADI = 0; // wall ends taken as corners first
-// Stage 3 starts angled at the funnel exit, the right wall far: that is not a wall end.
-const float STAGE3_ACQUIRE_CM = 35.0f;            // right wall this close: wall found, wall ends count
-const unsigned long STAGE3_ACQUIRE_MAX_MS = 3000UL; // or after this long
-const float STAGE3_ACQUIRE_ERR_MM = 100.0f;       // until then a far or missing wall steers like this error
-const unsigned long STAGE3_INNER_CORNER_GAP_MS = 4000UL; // detections closer than this are one corner
 
-// Stage 5
-// A lit room puts both LDRs at 780-980 of 1023 and the lamp adds only about 10%,
-// and their mismatch changes with the light. So Stage 5 first pivots to find the
-// brightest heading and takes L - R there as the balance.
-const int LIGHT_DIFFERENCE_TOLERANCE = 80;        // around the balance found by the sweep
-const int LIGHT_SCAN_STEER = 20;                  // pivot, about 35 deg/s
-const unsigned long LIGHT_SCAN_HALF_MS = 1700UL;  // about 60 deg each side
-const float LIGHT_PEAK_MARGIN = 0.15f;            // back at the peak within this share of the swept range
-const int LIGHT_SCAN_MIN_RANGE = 30;              // less contrast than this: no lamp found, use LIGHT_SENSOR_OFFSET
+// Stage 5: stop this far from the light's pole, measured from the nose.
 const float LIGHT_STOP_DISTANCE_CM = 12.0;
-const float LIGHT_STEER_GAIN = 0.04f;            // steer per ADC count beyond the tolerance
-const int LIGHT_MAX_STEER = 15;
-const int LIGHT_SPEED = 40;
 const float LIGHT_STOP_FRONT_CM = LIGHT_STOP_DISTANCE_CM + ULTRASONIC_FRONT_FORWARD_OFFSET_CM; // from center
-const float LIGHT_STOP_DIAG_CM = 10.0f;
-const unsigned long LIGHT_TIMEOUT_MS = 30000UL;  // sweep included
 
 #endif

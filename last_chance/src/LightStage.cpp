@@ -1,100 +1,59 @@
 #include "LightStage.h"
-#include "DEFINE.h"
+#include "CourseScript.h"
 #include "Log.h"
 #include "MotionCapsule.h"
-#include <Control.h>
+#include "StageSensors.h"
 
 namespace {
-enum class LightPhase : uint8_t { SweepRight, SweepLeft, Return, Drive };
-LightPhase phase = LightPhase::SweepRight;
-unsigned long lightStartMs = 0;
 unsigned long phaseStartMs = 0;
-int peakSum = 0;
-int lowSum = 0;
-int balance = -LIGHT_SENSOR_OFFSET; // L - R that means "light straight ahead"
+bool turning = false;
 
-// The median lags while closing, so the current sample counts too.
-bool lightReached(const SensorData &d) {
-  const bool frontClose = d.frontValid &&
-      min(d.frontCm, d.frontRawCm + ULTRASONIC_FRONT_FORWARD_OFFSET_CM) <= LIGHT_STOP_FRONT_CM;
-  return frontClose || (d.rightDiagValid && d.rightDiagCm <= LIGHT_STOP_DIAG_CM);
+// The target's face reads on both front sensors as it closes. Front-right far
+// under the front is something else, off to the right: pass it on the left.
+bool sideObstacle(const SensorData &d) {
+  if (!diagWithin(d, LIGHT5_SIDE_CM)) return false;
+  return !d.frontValid || d.rightDiagCm + LIGHT5_SIDE_GAP_CM <= frontNearCm(d);
 }
 
-int lightSum(const SensorData &d) { return d.ldrLeft + d.ldrRight; }
+bool atLight(const SensorData &d) {
+  return frontWithin(d, LIGHT5_STOP_FRONT_CM) || diagWithin(d, LIGHT5_CONTACT_CM);
+}
 
-void beginPhase(LightPhase next, unsigned long now) {
-  phase = next;
+bool turnDone(unsigned long now) {
+  if (!turning) return true;
+  if (now - phaseStartMs < LIGHT5_TURN_MS) { driveContinuous(0, LIGHT5_TURN_STEER); return false; }
+  turning = false;
   phaseStartMs = now;
+  Serial.println(F("LIGHT5 turned, driving at the light"));
+  return true;
 }
 
-void trackPeak(const SensorData &d) {
-  const int sum = lightSum(d);
-  if (sum > peakSum) peakSum = sum;
-  if (sum < lowSum) lowSum = sum;
+bool finish(const __FlashStringHelper *why) {
+  stopMotion();
+  Serial.print(F("LIGHT5 ")); Serial.print(why); Serial.println(F(" -> STOP"));
+  return false;
 }
 
-bool atPeak(const SensorData &d) {
-  return lightSum(d) >= peakSum - LIGHT_PEAK_MARGIN * (peakSum - lowSum);
-}
-
-// Facing the lamp, L - R is the balance: it absorbs the sensor mismatch in this light.
-void startDrive(const SensorData &d, unsigned long now) {
-  const bool found = peakSum - lowSum >= LIGHT_SCAN_MIN_RANGE;
-  balance = found ? d.ldrLeft - d.ldrRight : -LIGHT_SENSOR_OFFSET;
-  beginPhase(LightPhase::Drive, now);
-  Serial.print(found ? F("LIGHT5 facing the light, balance=") : F("LIGHT5 no lamp in the sweep, balance="));
-  Serial.print(balance); Serial.print(F(" peak=")); Serial.print(peakSum);
-  Serial.print(F(" low=")); Serial.println(lowSum);
-}
-
-// Right, then left across the start heading, then back right to the brightest point.
-void runSweep(const SensorData &d, unsigned long now) {
-  const unsigned long elapsed = now - phaseStartMs;
-  trackPeak(d);
-  if (phase == LightPhase::SweepRight && elapsed >= LIGHT_SCAN_HALF_MS) {
-    beginPhase(LightPhase::SweepLeft, now);
-  } else if (phase == LightPhase::SweepLeft && elapsed >= 2 * LIGHT_SCAN_HALF_MS) {
-    beginPhase(LightPhase::Return, now);
-  } else if (phase == LightPhase::Return && (atPeak(d) || elapsed >= 2 * LIGHT_SCAN_HALF_MS)) {
-    stopMotion();
-    startDrive(d, now);
-    return;
-  }
-  driveContinuous(0, phase == LightPhase::SweepLeft ? LIGHT_SCAN_STEER : -LIGHT_SCAN_STEER);
-}
-
-void driveToLight(const SensorData &d) {
-  const int diff = d.ldrLeft - d.ldrRight - balance;
-  const int steer = steerFromLight(diff, LIGHT_DIFFERENCE_TOLERANCE, LIGHT_STEER_GAIN, LIGHT_MAX_STEER);
-  driveContinuous(LIGHT_SPEED, steer);
+void logLight(const SensorData &d, int steer) {
   STAGE_LOG(
-    Serial.print(F("LIGHT5 L=")); Serial.print(d.ldrLeft);
-    Serial.print(F(" R=")); Serial.print(d.ldrRight);
-    Serial.print(F(" diff=")); Serial.print(diff);
+    Serial.print(F("LIGHT5 front=")); Serial.print(d.frontValid ? frontNearCm(d) : -1.0f, 1);
+    Serial.print(F(" r45=")); Serial.print(d.rightDiagValid ? d.rightDiagCm : -1.0f, 1);
+    Serial.print(F(" ldr=")); Serial.print(d.ldrLeft); Serial.print('/'); Serial.print(d.ldrRight);
     Serial.print(F(" steer=")); Serial.println(steer));
 }
 } // namespace
 
 void startLight(unsigned long now) {
-  lightStartMs = now;
-  peakSum = 0;
-  lowSum = 2047;
-  balance = -LIGHT_SENSOR_OFFSET;
-  beginPhase(LightPhase::SweepRight, now);
+  phaseStartMs = now;
+  turning = LIGHT5_TURN_MS > 0;
 }
 
 bool runLight(const SensorData &d, unsigned long now) {
-  if (lightReached(d)) {
-    stopMotion();
-    Serial.println(F("LIGHT5 at the light -> STOP"));
-    return false;
-  }
-  if (now - lightStartMs >= LIGHT_TIMEOUT_MS) {
-    stopMotion();
-    Serial.println(F("LIGHT5 timed out -> STOP"));
-    return false;
-  }
-  if (phase == LightPhase::Drive) driveToLight(d);
-  else runSweep(d, now);
+  if (!turnDone(now)) return true;
+  if (atLight(d)) return finish(F("at the light"));
+  if (now - phaseStartMs >= LIGHT5_MAX_MS) return finish(F("timed out"));
+  const int steer = sideObstacle(d) ? LIGHT5_SIDE_STEER : LIGHT5_STEER_TRIM;
+  driveContinuous(LIGHT5_PWM, steer, MOTION_STRAIGHT_BIAS);
+  logLight(d, steer);
   return true;
 }
