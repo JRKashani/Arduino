@@ -11,20 +11,21 @@
 #include "DEFINE.h"
 
 // Stage 2: the funnel. Stage 1 arrives aimed down it, so this only has to keep
-// going: L + R narrows from about 80 to 40-47 cm, then the left wall ends and
-// the inner-corner wall stands about 30 cm ahead.
+// going: about 60-95 cm long, L + R narrows to 33-46 cm at the exit, and the
+// left wall closes in faster than the right. The inner-corner wall comes 2-2.6 s
+// past the exit (12 full manual runs, 2026-11-01 and 11-10).
 const int FUNNEL_PWM = 50;
 const int FUNNEL_STEER_TRIM = STAGE1_STEER_TRIM;
 const float FUNNEL_KP = 0.3f;                 // steer per cm of L - R, no D term
 const float FUNNEL_DEADBAND_CM = 3.0f;
 const int FUNNEL_MAX_STEER = 8;               // about 16 deg/s: holds the axis, cannot spin
 const float FUNNEL_SIDE_CAP_CM = 40.0f;       // farther or no return counts as this
-const float FUNNEL_DIAG_CM = 15.0f;           // front-right this close: the exit corner
+const float FUNNEL_DIAG_CM = 11.0f;           // front-right this close: steer off the wall. Manual runs read 12.5-15 near the exit
 const int FUNNEL_DIAG_STEER = 15;             // left, away from it
 const float FUNNEL_NARROW_CM = 70.0f;         // L + R: the wide mouth is past
 const float FUNNEL_FRONT_END_CM = 40.0f;      // the inner-corner wall ahead: Stage 3 turns there
 const unsigned long FUNNEL_EXIT_MS = 500UL;   // left gone this long with the right valid
-const unsigned long FUNNEL_MAX_MS = 9000UL;   // manual 3.3-8.5 s; then Stage 3 anyway
+const unsigned long FUNNEL_MAX_MS = 9000UL;   // manual 3.3-8.5 s (5.8-6 s at PWM 50); then Stage 3 anyway
 
 // Stage 3: from the funnel exit the right wall runs into one inner corner (about
 // 90 deg left, front falls to 28 cm), then 60-90 cm of straight wall to its end.

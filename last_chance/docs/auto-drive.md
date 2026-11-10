@@ -108,7 +108,7 @@ stopping, when L + R reaches 85 cm, front-right reaches 18 cm, or the front reac
 
 Stage 2 keeps going at PWM 50 with a gentle pull to the middle: 0.3 steer per cm of
 L - R, nothing within 3 cm, at most 8 (about 16 deg/s, too little to spin). Each side
-counts as 40 cm at most or with no return. Front-right within 15 cm steers left 15.
+counts as 40 cm at most or with no return. Front-right within 11 cm steers left 15 (manual runs read 12.5-15 near the exit).
 It hands over to Stage 3 after L + R has been at or under 70 cm, when the left wall
 has been gone for 0.5 s with the right still seen, or when the front reads 40 cm (the
 corner wall). After 9 s it hands over anyway (manual runs: 3.3-8.5 s).
