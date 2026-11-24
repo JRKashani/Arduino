@@ -3,8 +3,7 @@
 #include "ImuCapsule.h"
 #include "Log.h"
 #include "MotionCapsule.h"
-#include "SensorsCapsule.h"
-#include "WadiLight.h"
+#include "LightRef.h"
 #include <Control.h>
 
 namespace {
@@ -37,17 +36,21 @@ float tiltDeg() { return max(fabs(rollFiltDeg), fabs(pitchFiltDeg)); }
 void beginSlopes(unsigned long now, const __FlashStringHelper *why) {
   slopeSeen = true;
   slopeStartMs = flatSinceMs = steerMs = now;
-  bankTurn = 0.0f;
-  resetWadiLight();
   Serial.print(F("WADI4 ")); Serial.println(why);
 }
 
-// Wall end to the first slope: bear right into the mouth, then straight.
-void findSlope(unsigned long now) {
-  if (tiltDeg() >= WADI_ENTRY_TILT_DEG) { beginSlopes(now, F("first slope")); return; }
-  if (now - wadiStartMs >= WADI_FIND_MAX_MS) { beginSlopes(now, F("no slope yet, steering on roll anyway")); return; }
-  const bool bearing = mouthTurn && now - wadiStartMs < WADI_MOUTH_MS;
-  driveContinuous(WADI_SPEED, bearing ? WADI_MOUTH_STEER : 0);
+// Only the crossing time counts from the first slope; steering does not wait for it.
+void watchForSlope(unsigned long now) {
+  if (slopeSeen) return;
+  if (tiltDeg() >= WADI_ENTRY_TILT_DEG) beginSlopes(now, F("first slope"));
+  else if (now - wadiStartMs >= WADI_FIND_MAX_MS) beginSlopes(now, F("no slope yet"));
+}
+
+// From the wall end: bear right into the mouth, unless already on a slope.
+bool bearingIntoMouth(unsigned long now) {
+  if (!mouthTurn || now - wadiStartMs >= WADI_MOUTH_MS || tiltDeg() >= WADI_ENTRY_TILT_DEG) return false;
+  driveContinuous(WADI_SPEED, WADI_MOUTH_STEER);
+  return true;
 }
 
 // Flat legs inside the wadi are short, so flat only ends it after the known crossing time.
@@ -70,16 +73,23 @@ int timedUnwind(float dt) {
 
 // Negative roll = right side low = riding the left bank, so steer right.
 // Climbing one (steep pitch) turns at full steer, whatever the roll.
+// Climbing turns toward the light when it can see it (user), else to the low side.
+int climbSteer() {
+  if (lightRefUsable())
+    return constrain((int)lround(WADI_CLIMB_LIGHT_GAIN * lightBearing()), -WADI_MAX_STEER, WADI_MAX_STEER);
+  return rollFiltDeg > 0.0f ? WADI_MAX_STEER : -WADI_MAX_STEER;
+}
+
 int rollSteer(bool climbing) {
-  if (climbing) return rollFiltDeg > 0.0f ? WADI_MAX_STEER : -WADI_MAX_STEER;
+  if (climbing) return climbSteer();
   return steerFromRoll(rollFiltDeg, ROLL_CORRECTION_GAIN, WADI_ROLL_DEADBAND_DEG, WADI_MAX_STEER);
 }
 
-// The light knows the heading; the remembered turn is the fallback in the dark.
+// On the flat: toward the light; the remembered turn is the fallback in the dark.
 int unwindSteer(float dt) {
-  if (!wadiLightUsable()) return timedUnwind(dt);
+  if (!lightRefUsable()) return timedUnwind(dt);
   bankTurn = 0.0f;
-  return wadiLightSteer();
+  return constrain((int)lround(WADI_LIGHT_GAIN * lightBearing()), -WADI_LIGHT_MAX_STEER, WADI_LIGHT_MAX_STEER);
 }
 
 int bankSteer(unsigned long now) {
@@ -100,7 +110,7 @@ void steerOnRoll(unsigned long now) {
     Serial.print(F(" pitch=")); Serial.print(pitchFiltDeg, 1);
     Serial.print(F(" steer=")); Serial.print(steer);
     Serial.print(F(" owed=")); Serial.print(bankTurn, 1);
-    Serial.print(F(" light=")); Serial.println(wadiLightErr(), 2));
+    Serial.print(F(" light=")); Serial.println(lightBearing(), 2));
 }
 } // namespace
 
@@ -120,16 +130,17 @@ bool wadiTiltConfirmed(unsigned long now) {
 }
 
 void startWadi(unsigned long now, bool atWallEnd) {
-  wadiStartMs = flatSinceMs = rollMs = now;
+  wadiStartMs = flatSinceMs = rollMs = steerMs = now;
   slopeSeen = false;
   mouthTurn = atWallEnd;
+  bankTurn = 0.0f;
 }
 
 bool runWadi(unsigned long now) {
   updateRoll(now);
-  if (!slopeSeen) { findSlope(now); return true; }
-  if (crossed(now)) return false;
-  updateWadiLight(latestSensorData());
+  watchForSlope(now);
+  if (slopeSeen && crossed(now)) return false;
+  if (bearingIntoMouth(now)) return true;
   steerOnRoll(now);
   return true;
 }

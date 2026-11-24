@@ -86,10 +86,16 @@ const float WADI_CLIMB_PITCH_DEG = 8.0f;      // climbing a bank: full steer to 
 // Fourth session run 3: ln(L/R) was -0.25 at the first slope, slid to -1.77 while
 // stuck on the right bank (turned well left), and the unwind only got it back to
 // -0.7. On the flat it now steers back to the first-slope reading instead.
-const float WADI_LIGHT_GAIN = 10.0f;          // steer per unit of ln(L/R) change
+// Fifth session (user): turning toward the light was the right way, also on the
+// first climb. Stage 4 steers on the light bearing (LightRef) on the flat, and
+// toward it when climbing; no slope phases, it steers from the start.
+const float WADI_LIGHT_GAIN = 10.0f;          // steer per unit of light bearing, on the flat
 const int WADI_LIGHT_MAX_STEER = 14;
-const float WADI_LIGHT_ALPHA = 0.3f;          // low-pass per sample
-const int WADI_LIGHT_MIN_SUM = 80;            // L + R below this: too dark, unwind instead
+const float WADI_CLIMB_LIGHT_GAIN = 20.0f;    // climbing: toward the light, up to WADI_MAX_STEER
+// The light bearing (LightRef): each LDR's darkest reading since Stage 3 is room light.
+const float LIGHT_REF_SOFT = 10.0f;           // added to both, so near-dark readings stay calm
+const float LIGHT_REF_ALPHA = 0.3f;           // low-pass per sample
+const int LIGHT_REF_MIN_EXCESS = 40;          // light above room light, both LDRs, to steer by it
 
 // Stage 5: from the wadi exit the light stands straight ahead, 85-110 cm away.
 // The front sensor sees its base the whole way (manual: 90 cm down to 16).
@@ -102,10 +108,9 @@ const int WADI_LIGHT_MIN_SUM = 80;            // L + R below this: too dark, unw
 // room light). Now a sweep aims it at the brightest direction (sum of both), and
 // the ratio read there is "ahead".
 const int LIGHT5_SWEEP_STEER = 20;            // pivot, about 2.2 s per 90 deg
-const unsigned long LIGHT5_SWEEP_HALF_MS = 1400UL; // about 55 deg each side
-const float LIGHT5_LDR_GAIN = 40.0f;          // steer per unit of ln(ratio / ahead)
+const unsigned long LIGHT5_SWEEP_HALF_MS = 1800UL; // wider: twice the brightest was the scan's end
+const float LIGHT5_LDR_GAIN = 40.0f;          // steer per unit of light bearing (LightRef)
 const int LIGHT5_LDR_MAX_STEER = 25;
-const float LIGHT5_LDR_ALPHA = 0.3f;          // low-pass per sample
 const int LIGHT5_PWM = 45;                    // about 11 cm/s
 const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM;
 const float LIGHT5_STOP_FRONT_CM = LIGHT_STOP_FRONT_CM; // 12 cm from the nose

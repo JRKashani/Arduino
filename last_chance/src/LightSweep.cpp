@@ -29,7 +29,10 @@ void scanSample(const SensorData &d, unsigned long elapsed) {
   bestAtMs = elapsed;
 }
 
+// The last sample can land past the scan time: an unsigned back time of
+// -8 ms spun it for ever (2026-11-24).
 void endScan(unsigned long now) {
+  bestAtMs = min(bestAtMs, 2UL * LIGHT5_SWEEP_HALF_MS);
   backMs = 2UL * LIGHT5_SWEEP_HALF_MS - bestAtMs;
   Serial.print(F("LIGHT5 brightest ")); Serial.print(bestSum);
   Serial.print(F(" at ")); Serial.print(bestAtMs);

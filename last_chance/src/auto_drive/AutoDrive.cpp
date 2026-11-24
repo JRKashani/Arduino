@@ -3,6 +3,7 @@
 #include "../MotionCapsule.h"
 #include "../StageManager.h"
 #include "../manual_drive/ManualDrive.h"
+#include "StageLeds.h"
 
 namespace {
 int trimSpeed = 0, trimSteer = 0;
@@ -41,6 +42,7 @@ void reportStage() {
   const uint8_t stage = currentStage();
   if (stage == reportedStage) return;
   reportedStage = stage;
+  signalStage(stage, millis());
   if (stage == STAGE_NONE) clearTrim();
   Serial.print(F("EVT,")); Serial.print(millis());
   Serial.print(F(",STAGE_")); Serial.println(stage);
@@ -84,6 +86,7 @@ void updateAutoDrive(const SensorData &d) {
   else updateManualDrive(d);
   runMotionCapsule();
   reportStage();
+  updateStageLeds(millis());
 }
 
 int autoTrimSpeed() { return trimSpeed; }

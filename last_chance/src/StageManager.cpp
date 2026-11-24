@@ -2,6 +2,7 @@
 #include "CourseScript.h"
 #include "EntryStages.h"
 #include "FunnelHeading.h"
+#include "LightRef.h"
 #include "LightStage.h"
 #include "MotionCapsule.h"
 #include "SensorsCapsule.h"
@@ -33,6 +34,7 @@ const __FlashStringHelper *stageName(uint8_t stage) {
 void beginStage(uint8_t next, unsigned long now, bool atWallEnd) {
   current = static_cast<Stage>(next);
   recovery.reset();
+  if (current == STAGE_WALL) resetLightRef(); // room light measured from here on
   if (current >= STAGE_WALL) setStageSensorLogging(false);
   switch (current) {
     case STAGE_OPEN: startApproach(now); break;
@@ -143,6 +145,7 @@ void startStage(uint8_t stage) {
   setStageSensorLogging(stage == STAGE_OPEN || stage == STAGE_FUNNEL);
   if (stage == STAGE_FUNNEL) resetDistanceFilters();
   if (stage == STAGE_WADI) resetWadiTilt();
+  resetLightRef();
   beginStage(stage, millis(), false);
 }
 
@@ -162,6 +165,7 @@ void runStageManager() {
   if (current == STAGE_NONE) return;
   const SensorData &d = latestSensorData();
   const unsigned long now = millis();
+  updateLightRef(d);
   if (recovery.active()) { runRecovery(now); return; }
   if (guardFront(d, now)) return;
   const uint8_t next = runCurrent(d, now);

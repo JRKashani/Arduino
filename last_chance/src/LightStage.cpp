@@ -1,5 +1,6 @@
 #include "LightStage.h"
 #include "CourseScript.h"
+#include "LightRef.h"
 #include "LightSweep.h"
 #include "Log.h"
 #include "MotionCapsule.h"
@@ -8,19 +9,13 @@
 namespace {
 unsigned long phaseStartMs = 0;
 bool aimed = false;
-float ldrLogRatio = 0.0f;   // low-passed ln(left / right)
-float aheadLogRatio = 0.0f; // the same, read when aimed by the sweep
-bool ldrInit = false;
 
-// The right LDR reads 2-4x the left in room light, and near the light they are
-// about even, so "ahead" is whatever the ratio was when the sweep aimed it.
-int lightSteer(const SensorData &d) {
-  const float sample = logf((d.ldrLeft + 1.0f) / (d.ldrRight + 1.0f));
-  if (!ldrInit) { ldrLogRatio = aheadLogRatio = sample; ldrInit = true; }
-  ldrLogRatio += LIGHT5_LDR_ALPHA * (sample - ldrLogRatio);
-  const float err = ldrLogRatio - aheadLogRatio;   // positive: light to the left
+// Holding the ratio seen when aimed drifted: the room light's share shrinks as
+// the light nears. The bearing has the room light taken off (LightRef).
+int lightSteer() {
+  if (!lightRefUsable()) return LIGHT5_STEER_TRIM;
   return LIGHT5_STEER_TRIM +
-         constrain((int)lround(LIGHT5_LDR_GAIN * err), -LIGHT5_LDR_MAX_STEER, LIGHT5_LDR_MAX_STEER);
+         constrain((int)lround(LIGHT5_LDR_GAIN * lightBearing()), -LIGHT5_LDR_MAX_STEER, LIGHT5_LDR_MAX_STEER);
 }
 
 // The target's face reads on both front sensors as it closes. Front-right far
@@ -61,7 +56,6 @@ void logLight(const SensorData &d, int steer) {
 void startLight(unsigned long now) {
   phaseStartMs = now;
   aimed = false;
-  ldrInit = false;
   startLightSweep(now);
 }
 
@@ -69,7 +63,7 @@ bool runLight(const SensorData &d, unsigned long now) {
   if (!sweepDone(d, now)) return true;
   if (atLight(d)) return finish(F("at the light"));
   if (now - phaseStartMs >= LIGHT5_MAX_MS) return finish(F("timed out"));
-  const int steer = sideObstacle(d) ? LIGHT5_SIDE_STEER : lightSteer(d);
+  const int steer = sideObstacle(d) ? LIGHT5_SIDE_STEER : lightSteer();
   driveContinuous(LIGHT5_PWM, steer, MOTION_STRAIGHT_BIAS);
   logLight(d, steer);
   return true;

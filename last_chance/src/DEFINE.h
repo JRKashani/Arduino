@@ -96,7 +96,7 @@ const float STAGE1_DIAG_STOP_CM = 18.0f;         // front-right this close also 
 // Stages 2-5 follow the course script in CourseScript.h.
 
 // Stage 3
-const int RIGHT_WALL_FOLLOW_TARGET_MM = 150; // 15 cm from robot center
+const int RIGHT_WALL_FOLLOW_TARGET_MM = 120; // 12 cm from robot center; 15 kept it too far (user, 11-24)
 const float WALL_FOLLOW_GAIN = 0.10;         // Kp: steer per mm of distance error
 const int WALL_FOLLOW_MAX_STEER = 25;        // clamp on the total (P+D) steer = max turn sharpness
 const float WALL_FOLLOW_DEADBAND_MM = 5.0;   // no P correction within this band (D still acts)
@@ -133,7 +133,7 @@ const float CORNER_FRONT_START_CM = 60.0f; // start steering away below this
 const float CORNER_FRONT_FULL_CM = 30.0f;  // full corner steer at/below this
 // A straight wall at the target reads target * 1.41 on the 45 deg sensor; start just inside that.
 // At 28 fixed, a 15 cm target held the robot away from the wall and spun Stage 2.
-const float CORNER_R45_START_CM = RIGHT_WALL_FOLLOW_TARGET_MM / 10.0f * 1.41f - 3.0f; // 18 at 15 cm
+const float CORNER_R45_START_CM = RIGHT_WALL_FOLLOW_TARGET_MM / 10.0f * 1.41f - 3.0f; // 14 at 12 cm
 const float CORNER_R45_FULL_CM = CORNER_R45_START_CM - 8.0f;
 const int CORNER_MAX_STEER = 25;           // away-steer magnitude at full
 
