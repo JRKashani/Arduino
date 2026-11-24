@@ -77,10 +77,11 @@ const float WADI_CLIMB_PITCH_DEG = 8.0f;      // climbing a bank: full steer to 
 // 2026-11-24: driving straight it passed the light with it on the right. The
 // LDRs are unmatched (at rest the right reads 2-4x the left), but with the light
 // ahead L/R was 0.8-1.0, and 0.1-0.3 with it off to the right; three runs at
-// 0.65-0.9 still passed it on the right, so dead ahead is above that.
-const float LIGHT5_AHEAD_RATIO = 1.2f;        // LDR left/right with the light dead ahead
-const float LIGHT5_LDR_GAIN = 20.0f;          // steer per unit of ln(ratio / ahead)
-const int LIGHT5_LDR_MAX_STEER = 15;
+// 0.65-0.9 still passed it on the right, so dead ahead is above that. Third
+// session: gain 20 turned too little, ended with the light left at 1.0-2.5.
+const float LIGHT5_AHEAD_RATIO = 1.1f;        // LDR left/right with the light dead ahead
+const float LIGHT5_LDR_GAIN = 35.0f;          // steer per unit of ln(ratio / ahead)
+const int LIGHT5_LDR_MAX_STEER = 25;
 const float LIGHT5_LDR_ALPHA = 0.3f;          // low-pass per sample
 const int LIGHT5_TURN_STEER = 20;             // optional pivot first, positive = left
 const unsigned long LIGHT5_TURN_MS = 0UL;     // 0 = none; about 2.2 s per 90 deg
