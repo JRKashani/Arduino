@@ -29,8 +29,10 @@ const __FlashStringHelper *stageName(uint8_t stage) {
   return F("none");
 }
 
+// Each stage gets its own recovery tries: the funnel's used up Stage 3's.
 void beginStage(uint8_t next, unsigned long now, bool atWallEnd) {
   current = static_cast<Stage>(next);
+  recovery.reset();
   if (current >= STAGE_WALL) setStageSensorLogging(false);
   switch (current) {
     case STAGE_OPEN: startApproach(now); break;

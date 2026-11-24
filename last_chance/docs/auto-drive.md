@@ -171,7 +171,8 @@ drives straight at 50 until roll or pitch holds 6 degrees for 0.3 s. On the slop
 steers on roll: steer = roll times `ROLL_CORRECTION_GAIN` (2.5), up to 25. Negative
 roll means the right side is low, so it is on the left bank and steers right. Back on
 the flat (roll within 2 degrees) it steers the other way at 10 until the turn made on
-the bank is undone (`WADI_UNWIND_*`, the user's rule). Once Stage 3 is armed,
+the bank is undone (`WADI_UNWIND_*`, the user's rule; 20, sharper as the user asked).
+Climbing a bank (pitch 8 degrees or more) turns at full steer to the low side. Once Stage 3 is armed,
 the front-right corner steering is off, so it no longer turns left at the wall end. Crossing takes 11-16 s from the first
 slope, and flat legs inside last up to 2 s. So flat ends it only after 10 s on the
 slopes, once it has held 2 s. After 25 s it goes on anyway. With no slope 6 s after
@@ -181,9 +182,10 @@ the wall end it starts steering on roll regardless. Then Stage 5 starts.
 
 From the wadi exit the light stands straight ahead, 85-110 cm away. The front sensor
 sees the base the whole way: 90 cm down to 16 in the manual runs, which held a slight
-left. So the robot drives at PWM 45, at the Stage 1 trim plus 2. It stops when the
+left. The robot drives at PWM 45 and steers on the LDRs: it holds ln(left/right) at
+ln(`LIGHT5_AHEAD_RATIO`) (1.2), 20 steer per unit, at most 15. The two LDRs are not
+matched (at rest the right reads 2-4x the left), so only that ratio is used. It stops when the
 front reads 22 cm from center (12 cm from the nose) or front-right reads 6 cm. When
 front-right is within 25 cm and at least 20 cm under the front, something off to the
-right is not the target, and it steers left 10 past it. The LDRs are only logged,
-since the room light changes. `LIGHT5_TURN_MS` adds a timed pivot first if the course
+right is not the target, and it steers left 10 past it. `LIGHT5_TURN_MS` adds a timed pivot first if the course
 needs one (0 = none). It stops after 15 s.

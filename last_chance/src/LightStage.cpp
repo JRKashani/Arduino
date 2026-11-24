@@ -7,6 +7,18 @@
 namespace {
 unsigned long phaseStartMs = 0;
 bool turning = false;
+float ldrLogRatio = 0.0f;   // low-passed ln(left / right)
+bool ldrInit = false;
+
+// Steer to hold the LDR ratio seen with the light dead ahead.
+int lightSteer(const SensorData &d) {
+  const float sample = logf((d.ldrLeft + 1.0f) / (d.ldrRight + 1.0f));
+  ldrLogRatio = ldrInit ? ldrLogRatio + LIGHT5_LDR_ALPHA * (sample - ldrLogRatio) : sample;
+  ldrInit = true;
+  const float err = ldrLogRatio - logf(LIGHT5_AHEAD_RATIO);   // positive: light to the left
+  return LIGHT5_STEER_TRIM +
+         constrain((int)lround(LIGHT5_LDR_GAIN * err), -LIGHT5_LDR_MAX_STEER, LIGHT5_LDR_MAX_STEER);
+}
 
 // The target's face reads on both front sensors as it closes. Front-right far
 // under the front is something else, off to the right: pass it on the left.
@@ -46,13 +58,14 @@ void logLight(const SensorData &d, int steer) {
 void startLight(unsigned long now) {
   phaseStartMs = now;
   turning = LIGHT5_TURN_MS > 0;
+  ldrInit = false;
 }
 
 bool runLight(const SensorData &d, unsigned long now) {
   if (!turnDone(now)) return true;
   if (atLight(d)) return finish(F("at the light"));
   if (now - phaseStartMs >= LIGHT5_MAX_MS) return finish(F("timed out"));
-  const int steer = sideObstacle(d) ? LIGHT5_SIDE_STEER : LIGHT5_STEER_TRIM;
+  const int steer = sideObstacle(d) ? LIGHT5_SIDE_STEER : lightSteer(d);
   driveContinuous(LIGHT5_PWM, steer, MOTION_STRAIGHT_BIAS);
   logLight(d, steer);
   return true;

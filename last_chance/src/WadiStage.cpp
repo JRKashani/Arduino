@@ -66,11 +66,18 @@ int unwindSteer(float dt) {
 }
 
 // Negative roll = right side low = riding the left bank, so steer right.
+// Climbing one (steep pitch) turns at full steer, whatever the roll.
+int rollSteer(bool climbing) {
+  if (climbing) return rollFiltDeg > 0.0f ? WADI_MAX_STEER : -WADI_MAX_STEER;
+  return steerFromRoll(rollFiltDeg, ROLL_CORRECTION_GAIN, WADI_ROLL_DEADBAND_DEG, WADI_MAX_STEER);
+}
+
 int bankSteer(unsigned long now) {
   const float dt = min((now - steerMs) / 1000.0f, 0.2f); // a front-stop wait is not turning
   steerMs = now;
-  if (fabs(rollFiltDeg) <= WADI_ROLL_DEADBAND_DEG) return unwindSteer(dt);
-  const int steer = steerFromRoll(rollFiltDeg, ROLL_CORRECTION_GAIN, WADI_ROLL_DEADBAND_DEG, WADI_MAX_STEER);
+  const bool climbing = fabs(pitchFiltDeg) >= WADI_CLIMB_PITCH_DEG;
+  if (fabs(rollFiltDeg) <= WADI_ROLL_DEADBAND_DEG) return climbing ? 0 : unwindSteer(dt);
+  const int steer = rollSteer(climbing);
   bankTurn = constrain(bankTurn + steer * dt * WADI_UNWIND_FRACTION, -WADI_TURN_MAX, WADI_TURN_MAX);
   return steer;
 }

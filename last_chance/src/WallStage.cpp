@@ -59,11 +59,13 @@ float wallErrorMm(const SensorData &d) {
 }
 
 // A wall closing in ahead (nose) or ahead-right (45 deg) steers away early.
-// Once armed no corner is left, and the 45 deg one turned it left off the wadi.
+// The 45 deg one only with a wall ahead too: alone it fired along the straight
+// wall (r45 11-15, front none) and held the robot at 20 cm. None once armed.
 int cornerSteer(const SensorData &d) {
+  const bool wallAhead = d.frontValid && d.frontCm <= CORNER_FRONT_START_CM;
   const int front = d.frontValid
       ? rampByProximity(d.frontCm, CORNER_FRONT_START_CM, CORNER_FRONT_FULL_CM, CORNER_MAX_STEER) : 0;
-  const int diag = d.rightDiagValid && !armed
+  const int diag = d.rightDiagValid && wallAhead && !armed
       ? rampByProximity(d.rightDiagCm, CORNER_R45_START_CM, CORNER_R45_FULL_CM, CORNER_MAX_STEER) : 0;
   return max(front, diag);
 }

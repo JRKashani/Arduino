@@ -59,17 +59,27 @@ const unsigned long WADI_FLAT_END_MS = 2000UL;
 const unsigned long WADI_MAX_MS = 25000UL;    // from the first slope, then Stage 5 anyway
 // User rule: on a bank it steers off it; back on the flat it steers back the other
 // way until that turn is undone (steer x seconds, about 2 deg each).
-const int WADI_UNWIND_STEER = 10;
+// 2026-11-24 second session: 10 was too gentle (user: sharper on the flat), and
+// on a bank met head-on (pitch -13, roll -4 to -6) roll steering was too slow.
+const int WADI_UNWIND_STEER = 20;
 const float WADI_UNWIND_FRACTION = 1.0f;      // of the bank turn to undo; 0 = never
-const float WADI_TURN_MAX = 30.0f;            // steer x s remembered, about 60 deg
+const float WADI_TURN_MAX = 40.0f;            // steer x s remembered, about 80 deg
+const float WADI_CLIMB_PITCH_DEG = 8.0f;      // climbing a bank: full steer to the low side
 
 // Stage 5: from the wadi exit the light stands straight ahead, 85-110 cm away.
-// The front sensor sees its base the whole way (manual: 90 cm down to 16) and
-// the manual runs held a slight left. No light sensor: the room light changes.
+// The front sensor sees its base the whole way (manual: 90 cm down to 16).
+// 2026-11-24: driving straight it passed the light with it on the right. The
+// LDRs are unmatched (at rest the right reads 2-4x the left), but with the light
+// ahead L/R was 0.8-1.0, and 0.1-0.3 with it off to the right; three runs at
+// 0.65-0.9 still passed it on the right, so dead ahead is above that.
+const float LIGHT5_AHEAD_RATIO = 1.2f;        // LDR left/right with the light dead ahead
+const float LIGHT5_LDR_GAIN = 20.0f;          // steer per unit of ln(ratio / ahead)
+const int LIGHT5_LDR_MAX_STEER = 15;
+const float LIGHT5_LDR_ALPHA = 0.3f;          // low-pass per sample
 const int LIGHT5_TURN_STEER = 20;             // optional pivot first, positive = left
 const unsigned long LIGHT5_TURN_MS = 0UL;     // 0 = none; about 2.2 s per 90 deg
 const int LIGHT5_PWM = 45;                    // about 11 cm/s
-const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM + 2; // straight, plus the slight left the manual runs held
+const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM;
 const float LIGHT5_STOP_FRONT_CM = LIGHT_STOP_FRONT_CM; // 12 cm from the nose
 const float LIGHT5_SIDE_GAP_CM = 20.0f;       // front-right this far under the front: not the target
 const float LIGHT5_SIDE_CM = 25.0f;           // and this close: steer left past it
