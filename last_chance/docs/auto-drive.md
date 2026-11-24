@@ -65,6 +65,25 @@ Limits of the overrides:
   on their own front distance.
 - The stop only acts on a valid front reading, so keep a hand ready. Space always stops.
 
+## 4a. Cable-free run (reset button)
+
+The final run has no USB cable. The Mega's only button is RESET, which the code cannot
+read, so a reset starts the run:
+
+1. Place the robot at the Stage 1 start, flat and aimed, and press RESET (or switch on).
+2. The board boots (lasers, IMU zero), then counts down 3 s. LED 13 and the red LED blink,
+   faster in the last second.
+3. Stage 1 starts and the stages chain to the end of Stage 5 with no PC watchdog.
+
+- **Cancel:** press RESET again before the countdown ends. Green LED on means
+  cancelled and stopped. The next press arms it again.
+- **Stop while driving:** lift the robot or switch off the power. RESET restarts
+  the countdown, so press it twice.
+- **With the PC tool:** opening the port resets the board, and the first line
+  from the PC cancels the countdown, so testing works as before.
+- **After an upload** nothing talks to the board, so it drives off 3 s after boot.
+  Keep the wheels off the table, or start the PC tool right away.
+
 ## 5. Files
 
 Sessions go to `auto_sessions/<UTC time>/` (ignored by git), in the same format as

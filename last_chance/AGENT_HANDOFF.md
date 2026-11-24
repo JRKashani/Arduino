@@ -11,6 +11,7 @@ Short state for the next agent session. Update in place. Long human doc: `HANDOF
 - Stage 4: steer -5 for 1.5 s, then straight to the first slope (6 s max, then roll anyway). Steers on roll. Ends only after 10 s on the slopes plus 2 s flat, or 25 s, and then always goes to Stage 5. Flat legs inside the wadi last up to 2 s (all logs).
 - Stage 5: no LDR use. PWM 45 at trim+2. Stops on front 22 cm or front-right 6 cm; front-right within 25 cm and 20 cm under the front steers left 10. Optional pivot `LIGHT5_TURN_MS` (0). In manual runs the light is straight ahead 85-110 cm from the wadi exit. Old auto runs stopped on front-right 10 with the front at 61, too far right.
 - Recovery (Stages 2-3): left close turns right; otherwise left (Stage 3), or the side with more room (Stage 2). The steer-trend rule is gone.
+- Cable-free start (the final run has no USB, user confirmed 2026-11-24): `src/auto_drive/SelfStart.*`. Reset or power-on, then boot, then a 3 s countdown (LED 13 and red blink), then Stage 1 with the watchdog off (`selfRun` in `AutoDrive.cpp`). An EEPROM flag at address 0 makes a second reset during boot or the countdown cancel (green LED). Any PC line cancels too. Built, not run on the robot. Trap: after an upload the robot drives off 3 s after boot.
 - Removed from `DEFINE.h` on this branch: `STAGE2_*`, `CORNER_*` arc constants, `STAGE3_*` counting and acquire constants, `LIGHT_*` sweep constants, `RECOVERY_TREND_*`, and the old wadi timeouts.
 
 ## State of `auto-drive` (2026-11-03)

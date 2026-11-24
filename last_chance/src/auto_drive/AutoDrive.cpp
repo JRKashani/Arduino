@@ -7,6 +7,7 @@
 namespace {
 int trimSpeed = 0, trimSteer = 0;
 unsigned long lastHeardMs = 0;
+bool selfRun = false;   // started by reset, no PC to keep it alive
 uint8_t reportedStage = STAGE_NONE;
 
 void event(const __FlashStringHelper *name) {
@@ -30,6 +31,7 @@ void startAutoStage(int stage) {
 }
 
 void checkWatchdog() {
+  if (selfRun) return;
   if (!watchdogExpired(millis(), lastHeardMs, MANUAL_WATCHDOG_MS)) return;
   stopStage();
   event(F("WATCHDOG_STOP"));
@@ -50,8 +52,15 @@ void setupAutoDrive() {
   setDriveAdjust(applyTrim);
 }
 
+void startSelfRun() {
+  event(F("SELF_START"));
+  startAutoStage(STAGE_OPEN);
+  selfRun = true;
+}
+
 void handleAutoCommand(const ManualCommand &cmd) {
   lastHeardMs = millis();
+  selfRun = false;
   switch (cmd.type) {
     case ManualCommandType::Start: startAutoStage(cmd.stage); break;
     case ManualCommandType::Trim:

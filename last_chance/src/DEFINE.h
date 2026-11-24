@@ -163,6 +163,10 @@ const unsigned long MANUAL_WATCHDOG_MS = 600UL;  // stop if the PC goes silent
 // Auto drive (env:auto_drive): stages with live PC overrides.
 const int AUTO_MAX_SPEED = 100;                  // speed cap with trim applied
 const int AUTO_MAX_STAGE = 5;                    // highest implemented stage
+// Cable-free run: reset (or power-on), hands off, the course starts.
+const unsigned long SELF_START_DELAY_MS = 3000UL; // countdown after boot
+const int SELF_START_EEPROM_ADDR = 0;            // flag: a second reset cancels
+const uint8_t SELF_START_FLAG = 0xA5;
 
 // Stage 4
 const float TILT_TOLERANCE_DEG = 5.0;            // below this counts as flat

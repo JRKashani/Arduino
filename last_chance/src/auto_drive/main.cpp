@@ -12,6 +12,7 @@
 #include "../manual_drive/ManualLink.h"
 #include "../manual_drive/SampleLog.h"
 #include "AutoDrive.h"
+#include "SelfStart.h"
 
 namespace {
 void printConfig(const __FlashStringHelper *name, float value, uint8_t digits) {
@@ -34,6 +35,7 @@ void printInfo() {
 }
 
 void onLine(const char *line) {
+  cancelSelfStart();
   const ManualCommand cmd = parseManualCommand(line, MANUAL_MAX_SPEED, MANUAL_MAX_STEER);
   if (cmd.type == ManualCommandType::Info) printInfo();
   else if (cmd.type == ManualCommandType::Invalid) Serial.println(F("ERROR,COMMAND"));
@@ -57,6 +59,7 @@ void printRecord() {
 void setup() {
   Serial.begin(115200);
   setupMotionCapsule(); // motors stopped before anything else
+  armSelfStart();       // early, so a reset while booting cancels
   setupAutoDrive();
   Serial.println(F("BOOT,MANUAL,1"));
   setupSensors();
@@ -67,6 +70,7 @@ void setup() {
 void loop() {
   pollManualLink(onLine);
   updateSensors();
+  if (selfStartDue(millis())) startSelfRun();
   updateAutoDrive(latestSensorData());
   runImuCapsule();
   printRecord();
