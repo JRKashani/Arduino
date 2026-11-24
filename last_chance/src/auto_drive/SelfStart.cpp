@@ -8,24 +8,30 @@
 #endif
 
 namespace {
-enum class State : uint8_t { Off, Counting, Cancelled };
+enum class State : uint8_t { Off, Counting, Cancelled, Settling };
 State state = State::Off;
 bool countStarted = false;
 unsigned long countStartMs = 0;
 
-// The EEPROM flag survives a reset: set while booting or counting down, so a
-// reset that finds it set was a second press.
-bool flagSet() { return EEPROM.read(SELF_START_EEPROM_ADDR) == SELF_START_FLAG; }
-void setFlag(bool on) { EEPROM.update(SELF_START_EEPROM_ADDR, on ? SELF_START_FLAG : 0xFF); }
+bool eepromFlag(int addr) { return EEPROM.read(addr) == SELF_START_FLAG; }
+void setEepromFlag(int addr, bool on) { EEPROM.update(addr, on ? SELF_START_FLAG : 0xFF); }
 
-// Each build carries its time (platformio.ini). A stamp the board has not seen
-// means this boot follows an upload, with the robot on the desk: no start.
-bool firstBootAfterUpload() {
+// The countdown flag survives a reset: set while booting or counting down, so a
+// reset that finds it set was a second press.
+bool flagSet() { return eepromFlag(SELF_START_EEPROM_ADDR); }
+void setFlag(bool on) { setEepromFlag(SELF_START_EEPROM_ADDR, on); }
+
+// Each build carries its time (platformio.ini). A new stamp means an upload, and
+// the uploader resets the board more than once, so it stays off until one boot
+// has run SELF_START_SETTLE_MS without a reset.
+bool uploadSettled() {
   uint32_t seen = 0;
   EEPROM.get(SELF_START_STAMP_ADDR, seen);
-  if (seen == (uint32_t)BUILD_STAMP) return false;
-  EEPROM.put(SELF_START_STAMP_ADDR, (uint32_t)BUILD_STAMP);
-  return true;
+  if (seen != (uint32_t)BUILD_STAMP) {
+    EEPROM.put(SELF_START_STAMP_ADDR, (uint32_t)BUILD_STAMP);
+    setEepromFlag(SELF_START_READY_ADDR, false);
+  }
+  return eepromFlag(SELF_START_READY_ADDR);
 }
 
 void showLeds(bool counting, bool cancelled) {
@@ -37,7 +43,7 @@ void showLeds(bool counting, bool cancelled) {
 void endCountdown(State next) {
   state = next;
   setFlag(false);
-  showLeds(false, next == State::Cancelled);
+  showLeds(false, next == State::Cancelled || next == State::Settling);
 }
 
 // Blinks faster in the last second.
@@ -45,15 +51,23 @@ void blink(unsigned long elapsed) {
   const unsigned long period = SELF_START_DELAY_MS - elapsed < 1000UL ? 125UL : 250UL;
   showLeds((elapsed / period) % 2 == 0, false);
 }
+
+void settle(unsigned long now) {
+  if (now < SELF_START_SETTLE_MS) return;
+  setEepromFlag(SELF_START_READY_ADDR, true);
+  state = State::Off;
+  showLeds(false, false);
+  Serial.println(F("SELFSTART ready: the next reset starts the course"));
+}
 } // namespace
 
 void armSelfStart() {
   pinMode(LED_BUILTIN, OUTPUT);
   pinMode(LED_RED_PIN, OUTPUT);
   pinMode(LED_GREEN_PIN, OUTPUT);
-  if (firstBootAfterUpload()) {
-    endCountdown(State::Cancelled);
-    Serial.println(F("SELFSTART off: first boot after an upload"));
+  if (!uploadSettled()) {
+    endCountdown(State::Settling);
+    Serial.println(F("SELFSTART off: just uploaded"));
     return;
   }
   if (flagSet()) {
@@ -76,6 +90,7 @@ void cancelSelfStart() {
 
 // The countdown starts once setup() is done (lasers up, IMU zeroed).
 bool selfStartDue(unsigned long now) {
+  if (state == State::Settling) settle(now);
   if (state != State::Counting) return false;
   if (!countStarted) { countStarted = true; countStartMs = now; }
   const unsigned long elapsed = now - countStartMs;

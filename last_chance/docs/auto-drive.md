@@ -82,8 +82,9 @@ read, so a reset starts the run:
 - **With the PC tool:** opening the port resets the board, and the first line
   from the PC cancels the countdown, so testing works as before.
 - **After an upload** it does not start: each build carries its time
-  (`BUILD_STAMP` in `platformio.ini`), and the first boot with a new one only stores
-  it (green LED). Every reset after that arms the countdown as usual.
+  (`BUILD_STAMP` in `platformio.ini`). With a new one it stays off (green LED) until
+  one boot has run 5 s with no reset, because the uploader resets the board more than
+  once. Then the LED goes off and the next reset arms the countdown as usual.
 
 ## 5. Files
 
