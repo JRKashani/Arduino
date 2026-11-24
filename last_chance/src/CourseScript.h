@@ -14,18 +14,26 @@
 // going: about 60-95 cm long, L + R narrows to 33-46 cm at the exit, and the
 // left wall closes in faster than the right. The inner-corner wall comes 2-2.6 s
 // past the exit (12 full manual runs, 2026-11-01 and 11-10).
+// 2026-11-24 auto runs: P 0.3 with max 8 let it drive into the left wall in 4
+// of 7 runs; L - R was already falling 5-13 cm/s, so the rate (heading) steers too.
 const int FUNNEL_PWM = 50;
 const int FUNNEL_STEER_TRIM = STAGE1_STEER_TRIM;
-const float FUNNEL_KP = 0.3f;                 // steer per cm of L - R, no D term
-const float FUNNEL_DEADBAND_CM = 3.0f;
-const int FUNNEL_MAX_STEER = 8;               // about 16 deg/s: holds the axis, cannot spin
+const float FUNNEL_KP = 0.5f;                 // steer per cm of L - R
+const float FUNNEL_KD = 1.0f;                 // steer per cm/s of L - R change
+const float FUNNEL_DEADBAND_CM = 3.0f;        // on the offset only
+const int FUNNEL_MAX_STEER = 15;              // about 30 deg/s
+const unsigned long FUNNEL_RATE_INTERVAL_MS = 150UL;
+const float FUNNEL_RATE_ALPHA = 0.4f;         // low-pass per rate step
+const float FUNNEL_RATE_MAX_CMS = 30.0f;      // one glancing reading cannot spin it
+const float FUNNEL_RECOVERY_RATE_CMS = 2.0f;  // recovery turns away from the side it was closing on
 const float FUNNEL_SIDE_CAP_CM = 40.0f;       // farther or no return counts as this
 const float FUNNEL_DIAG_CM = 11.0f;           // front-right this close: steer off the wall. Manual runs read 12.5-15 near the exit
 const int FUNNEL_DIAG_STEER = 15;             // left, away from it
 const float FUNNEL_NARROW_CM = 70.0f;         // L + R: the wide mouth is past
 const float FUNNEL_FRONT_END_CM = 40.0f;      // the inner-corner wall ahead: Stage 3 turns there
+const float FUNNEL_EXIT_WIDTH_CM = 50.0f;     // L + R: only at the exit; at 67-72 the front saw a funnel wall
 const unsigned long FUNNEL_EXIT_MS = 500UL;   // left gone this long with the right valid
-const unsigned long FUNNEL_MAX_MS = 9000UL;   // manual 3.3-8.5 s (5.8-6 s at PWM 50); then Stage 3 anyway
+const unsigned long FUNNEL_MAX_MS = 9000UL;   // driving time, recoveries excluded; manual 3.3-8.5 s
 
 // Stage 3: from the funnel exit the right wall runs into one inner corner (about
 // 90 deg left, front falls to 28 cm), then 60-90 cm of straight wall to its end.
@@ -41,12 +49,19 @@ const unsigned long WALL_MAX_MS = 25000UL;    // no wall end by then: head for t
 // zigzag, and crossing them takes 11-16 s at speed 50 from the first slope.
 // Flat legs inside last up to 2 s; the last slope ends 12.8-18.8 s in (auto).
 const int WADI_SPEED = 50;
-const int WADI_MOUTH_STEER = -5;              // manual: -5 for 1-2 s after the wall end
+// 2026-11-24: with -5 (plus a left turn at the wall end) both auto runs drove
+// straight up a side slope 3.2 s in, pitch -15 for 4 s and roll only -3 to -5.
+const int WADI_MOUTH_STEER = -10;             // about 30 deg right over the mouth time
 const unsigned long WADI_MOUTH_MS = 1500UL;
 const unsigned long WADI_FIND_MAX_MS = 6000UL; // no slope by then: steer on roll anyway
 const unsigned long WADI_MIN_MS = 10000UL;    // from the first slope, before flat can end it
 const unsigned long WADI_FLAT_END_MS = 2000UL;
 const unsigned long WADI_MAX_MS = 25000UL;    // from the first slope, then Stage 5 anyway
+// User rule: on a bank it steers off it; back on the flat it steers back the other
+// way until that turn is undone (steer x seconds, about 2 deg each).
+const int WADI_UNWIND_STEER = 10;
+const float WADI_UNWIND_FRACTION = 1.0f;      // of the bank turn to undo; 0 = never
+const float WADI_TURN_MAX = 30.0f;            // steer x s remembered, about 60 deg
 
 // Stage 5: from the wadi exit the light stands straight ahead, 85-110 cm away.
 // The front sensor sees its base the whole way (manual: 90 cm down to 16) and

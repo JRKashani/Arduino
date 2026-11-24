@@ -125,12 +125,14 @@ with `STAGE1_STEER_TRIM` as its only steering. It hands over to Stage 2, without
 stopping, when L + R reaches 85 cm, front-right reaches 18 cm, or the front reaches
 30 cm. With no funnel after 15 s it stops.
 
-Stage 2 keeps going at PWM 50 with a gentle pull to the middle: 0.3 steer per cm of
-L - R, nothing within 3 cm, at most 8 (about 16 deg/s, too little to spin). Each side
-counts as 40 cm at most or with no return. Front-right within 11 cm steers left 15 (manual runs read 12.5-15 near the exit).
-It hands over to Stage 3 after L + R has been at or under 70 cm, when the left wall
-has been gone for 0.5 s with the right still seen, or when the front reads 40 cm (the
-corner wall). After 9 s it hands over anyway (manual runs: 3.3-8.5 s).
+Stage 2 keeps going at PWM 50 and steers to the middle: 0.5 steer per cm of L - R
+(nothing within 3 cm) plus 1.0 per cm/s that L - R changes, at most 15. With no gyro,
+that rate is the heading: L - R falling means it points left. Each side counts as
+40 cm at most or with no return (`src/FunnelHeading.*`). Front-right within 11 cm
+steers left 15. It hands over to Stage 3 after L + R has been at or under 70 cm, when
+the left wall has been gone for 0.5 s with the right still seen, or when the front
+reads 40 cm while L + R is at most 50 (the exit; wider, the front sees a funnel wall).
+After 9 s of driving, recoveries not counted, it hands over anyway.
 
 ## 9. Stage 3
 
@@ -155,16 +157,20 @@ exit.
 
 Stages 2 and 3 back up and turn about 30 degrees when blocked for 0.2 s: the front
 stop, front-right at or under 10 cm, or left at or under 12 cm. The turn is right if
-the left was close, otherwise left: in Stage 3 the wall is on the right, and in
-Stage 2 left means the side with more room. After 3 tries, cleared by 20 s without
+the left was close, otherwise left in Stage 3, where the wall is on the right. In
+Stage 2 it turns away from the side L - R was closing on (2 cm/s or more), else to
+the side with more room. After 3 tries, cleared by 20 s without
 one, the stage stops. Constants are `RECOVERY_*` in `src/DEFINE.h`.
 
 ## 11. Stage 4, the wadi
 
-From a wall end the robot bears right at steer -5 for 1.5 s, the way the manual runs
-did, then drives straight at 50 until roll or pitch holds 6 degrees for 0.3 s. On the
-slopes it steers on roll: steer = roll times `ROLL_CORRECTION_GAIN`, up to 18.
-Negative roll means the right side is low. Crossing takes 11-16 s from the first
+From a wall end the robot bears right at steer -10 for 1.5 s (about 30 degrees), then
+drives straight at 50 until roll or pitch holds 6 degrees for 0.3 s. On the slopes it
+steers on roll: steer = roll times `ROLL_CORRECTION_GAIN` (2.5), up to 25. Negative
+roll means the right side is low, so it is on the left bank and steers right. Back on
+the flat (roll within 2 degrees) it steers the other way at 10 until the turn made on
+the bank is undone (`WADI_UNWIND_*`, the user's rule). Once Stage 3 is armed,
+the front-right corner steering is off, so it no longer turns left at the wall end. Crossing takes 11-16 s from the first
 slope, and flat legs inside last up to 2 s. So flat ends it only after 10 s on the
 slopes, once it has held 2 s. After 25 s it goes on anyway. With no slope 6 s after
 the wall end it starts steering on roll regardless. Then Stage 5 starts.

@@ -89,7 +89,7 @@ const int DRIVE_SPEED = 50;
 // Stage 1: drive straight until the funnel shows up.
 constexpr float STAGE1_WALL_TARGET_CM = 30.0f; // anything this close ends it, from robot center
 const int STAGE1_APPROACH_PWM = MOTION_PWM;
-const int STAGE1_STEER_TRIM = 2;                 // constant steer; positive = left. 0 drifted right, 3 a little left
+const int STAGE1_STEER_TRIM = 1;                 // constant steer; positive = left. 0 drifted right, 2 left (11-24), 3 left
 const unsigned long STAGE1_MAX_MS = 15000UL;     // about 2.3 m; no funnel by then means stop
 const float STAGE1_FUNNEL_WIDTH_CM = 85.0f;      // L + R: at the funnel; stray left spikes read 130+
 const float STAGE1_DIAG_STOP_CM = 18.0f;         // front-right this close also ends it
@@ -170,12 +170,12 @@ const uint8_t SELF_START_FLAG = 0xA5;
 
 // Stage 4
 const float TILT_TOLERANCE_DEG = 5.0;            // below this counts as flat
-const float ROLL_CORRECTION_GAIN = 1.0;          // steer per degree, as the manual runs
+const float ROLL_CORRECTION_GAIN = 2.5;          // steer per degree; 1.0 gave -4 on a side slope (11-24)
 const float WADI_ROLL_TAU_S = 0.4f;              // roll low-pass
 const float WADI_ENTRY_TILT_DEG = 6.0f;          // flat floor peaks under 5 filtered
 const unsigned long WADI_TILT_CONFIRM_MS = 300UL;
 const float WADI_ROLL_DEADBAND_DEG = 2.0f;
-const int WADI_MAX_STEER = 18;
+const int WADI_MAX_STEER = 25;
 
 // Stage 5: stop this far from the light's pole, measured from the nose.
 const float LIGHT_STOP_DISTANCE_CM = 12.0;

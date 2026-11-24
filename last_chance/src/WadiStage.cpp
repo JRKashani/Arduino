@@ -16,6 +16,8 @@ unsigned long slopeStartMs = 0;
 bool tilted = false;
 bool slopeSeen = false; // flat before the first slope is the approach, not the end
 bool mouthTurn = false;
+float bankTurn = 0.0f;      // steer x s turned on the banks, not yet undone
+unsigned long steerMs = 0;
 
 // Bumps swing the angles by several degrees; a slope holds them.
 void updateRoll(unsigned long now) {
@@ -32,7 +34,8 @@ float tiltDeg() { return max(fabs(rollFiltDeg), fabs(pitchFiltDeg)); }
 
 void beginSlopes(unsigned long now, const __FlashStringHelper *why) {
   slopeSeen = true;
-  slopeStartMs = flatSinceMs = now;
+  slopeStartMs = flatSinceMs = steerMs = now;
+  bankTurn = 0.0f;
   Serial.print(F("WADI4 ")); Serial.println(why);
 }
 
@@ -54,14 +57,32 @@ bool crossed(unsigned long now) {
   return true;
 }
 
-// Negative roll = right side low = riding the left slope, so steer right.
-void steerOnRoll() {
+// Back on the flat: steer the other way until the bank turn is undone.
+int unwindSteer(float dt) {
+  if (fabs(bankTurn) < WADI_UNWIND_STEER * dt) { bankTurn = 0.0f; return 0; }
+  const int steer = bankTurn > 0.0f ? -WADI_UNWIND_STEER : WADI_UNWIND_STEER;
+  bankTurn += steer * dt;
+  return steer;
+}
+
+// Negative roll = right side low = riding the left bank, so steer right.
+int bankSteer(unsigned long now) {
+  const float dt = min((now - steerMs) / 1000.0f, 0.2f); // a front-stop wait is not turning
+  steerMs = now;
+  if (fabs(rollFiltDeg) <= WADI_ROLL_DEADBAND_DEG) return unwindSteer(dt);
   const int steer = steerFromRoll(rollFiltDeg, ROLL_CORRECTION_GAIN, WADI_ROLL_DEADBAND_DEG, WADI_MAX_STEER);
+  bankTurn = constrain(bankTurn + steer * dt * WADI_UNWIND_FRACTION, -WADI_TURN_MAX, WADI_TURN_MAX);
+  return steer;
+}
+
+void steerOnRoll(unsigned long now) {
+  const int steer = bankSteer(now);
   driveContinuous(WADI_SPEED, steer);
   STAGE_LOG(
     Serial.print(F("WADI4 roll=")); Serial.print(rollFiltDeg, 1);
     Serial.print(F(" pitch=")); Serial.print(pitchFiltDeg, 1);
-    Serial.print(F(" steer=")); Serial.println(steer));
+    Serial.print(F(" steer=")); Serial.print(steer);
+    Serial.print(F(" owed=")); Serial.println(bankTurn, 1));
 }
 } // namespace
 
@@ -90,6 +111,6 @@ bool runWadi(unsigned long now) {
   updateRoll(now);
   if (!slopeSeen) { findSlope(now); return true; }
   if (crossed(now)) return false;
-  steerOnRoll();
+  steerOnRoll(now);
   return true;
 }

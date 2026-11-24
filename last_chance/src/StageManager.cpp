@@ -1,6 +1,7 @@
 #include "StageManager.h"
 #include "CourseScript.h"
 #include "EntryStages.h"
+#include "FunnelHeading.h"
 #include "LightStage.h"
 #include "MotionCapsule.h"
 #include "SensorsCapsule.h"
@@ -63,11 +64,13 @@ bool frontBlocked(const SensorData &d) {
   return cm <= FRONT_EMERGENCY_STOP_CM;
 }
 
-// Left close turns right. Otherwise left: in Stage 3 the wall is on the right,
-// and in the funnel the side with more room.
+// Left close turns right. Otherwise left in Stage 3, where the wall is on the
+// right. In the funnel away from the side it was closing on, else more room.
 bool recoverLeft(const SensorData &d, bool diagBlocked, bool leftBlocked) {
   if (leftBlocked) return false;
   if (diagBlocked || current == STAGE_WALL) return true;
+  if (funnelRateCmS() <= -FUNNEL_RECOVERY_RATE_CMS) return false;
+  if (funnelRateCmS() >= FUNNEL_RECOVERY_RATE_CMS) return true;
   return cappedSideCm(d.leftWallValid, d.leftWallCm, FUNNEL_SIDE_CAP_CM) >=
          cappedSideCm(d.rightWallValid, d.rightWallCm, FUNNEL_SIDE_CAP_CM);
 }

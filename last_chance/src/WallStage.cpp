@@ -59,10 +59,11 @@ float wallErrorMm(const SensorData &d) {
 }
 
 // A wall closing in ahead (nose) or ahead-right (45 deg) steers away early.
+// Once armed no corner is left, and the 45 deg one turned it left off the wadi.
 int cornerSteer(const SensorData &d) {
   const int front = d.frontValid
       ? rampByProximity(d.frontCm, CORNER_FRONT_START_CM, CORNER_FRONT_FULL_CM, CORNER_MAX_STEER) : 0;
-  const int diag = d.rightDiagValid
+  const int diag = d.rightDiagValid && !armed
       ? rampByProximity(d.rightDiagCm, CORNER_R45_START_CM, CORNER_R45_FULL_CM, CORNER_MAX_STEER) : 0;
   return max(front, diag);
 }
