@@ -89,7 +89,7 @@ const int DRIVE_SPEED = 50;
 // Stage 1: drive straight until the funnel shows up.
 constexpr float STAGE1_WALL_TARGET_CM = 30.0f; // anything this close ends it, from robot center
 const int STAGE1_APPROACH_PWM = MOTION_PWM;
-const int STAGE1_STEER_TRIM = 1;                 // constant steer; positive = left. 0 drifted right, 2 left (11-24), 3 left
+const int STAGE1_STEER_TRIM = 2;                 // constant steer; positive = left. 0 and 1 drifted right (11-24), 2 once left, 3 left
 const unsigned long STAGE1_MAX_MS = 15000UL;     // about 2.3 m; no funnel by then means stop
 const float STAGE1_FUNNEL_WIDTH_CM = 85.0f;      // L + R: at the funnel; stray left spikes read 130+
 const float STAGE1_DIAG_STOP_CM = 18.0f;         // front-right this close also ends it

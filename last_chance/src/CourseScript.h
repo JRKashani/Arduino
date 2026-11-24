@@ -26,7 +26,12 @@ const unsigned long FUNNEL_RATE_INTERVAL_MS = 150UL;
 const float FUNNEL_RATE_ALPHA = 0.4f;         // low-pass per rate step
 const float FUNNEL_RATE_MAX_CMS = 30.0f;      // one glancing reading cannot spin it
 const float FUNNEL_RECOVERY_RATE_CMS = 2.0f;  // recovery turns away from the side it was closing on
-const float FUNNEL_SIDE_CAP_CM = 40.0f;       // farther or no return counts as this
+// Fourth session: aimed at the exit, the narrowing alone (R 36 -> 23 with L capped)
+// steered it +16 into the left wall. The operator's aim holds unless a wall is near
+// or the robot really turns: narrowing changes L - R by up to about 6 cm/s.
+const float FUNNEL_NEAR_CM = 20.0f;          // centering only with a wall this close
+const float FUNNEL_RATE_DEADBAND_CMS = 6.0f;
+const float FUNNEL_SIDE_CAP_CM = 60.0f;       // farther or no return counts as this; 40 hid the left wall at the mouth
 const float FUNNEL_DIAG_CM = 11.0f;           // front-right this close: steer off the wall. Manual runs read 12.5-15 near the exit
 const int FUNNEL_DIAG_STEER = 15;             // left, away from it
 const float FUNNEL_NARROW_CM = 70.0f;         // L + R: the wide mouth is past

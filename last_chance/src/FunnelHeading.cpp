@@ -5,6 +5,7 @@
 namespace {
 bool started = false;
 float offsetCm = 0.0f;
+float nearestCm = 0.0f;
 float prevOffsetCm = 0.0f;
 unsigned long prevMs = 0;
 float rateCmS = 0.0f;
@@ -16,8 +17,10 @@ void resetFunnelHeading() {
 }
 
 void updateFunnelHeading(const SensorData &d, unsigned long now) {
-  offsetCm = cappedSideCm(d.leftWallValid, d.leftWallCm, FUNNEL_SIDE_CAP_CM) -
-             cappedSideCm(d.rightWallValid, d.rightWallCm, FUNNEL_SIDE_CAP_CM);
+  const float left = cappedSideCm(d.leftWallValid, d.leftWallCm, FUNNEL_SIDE_CAP_CM);
+  const float right = cappedSideCm(d.rightWallValid, d.rightWallCm, FUNNEL_SIDE_CAP_CM);
+  offsetCm = left - right;
+  nearestCm = min(left, right);
   if (!started) {
     started = true;
     prevOffsetCm = offsetCm;
@@ -33,3 +36,4 @@ void updateFunnelHeading(const SensorData &d, unsigned long now) {
 
 float funnelOffsetCm() { return offsetCm; }
 float funnelRateCmS() { return rateCmS; }
+float funnelNearestCm() { return nearestCm; }

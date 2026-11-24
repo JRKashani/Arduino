@@ -53,14 +53,23 @@ bool funnelTimeUp(unsigned long now) {
   return funnelDrivenMs >= FUNNEL_MAX_MS;
 }
 
+// The part of the rate beyond what the narrowing alone gives.
+float turnRateCmS() {
+  const float rate = funnelRateCmS();
+  if (fabs(rate) <= FUNNEL_RATE_DEADBAND_CMS) return 0.0f;
+  return rate > 0.0f ? rate - FUNNEL_RATE_DEADBAND_CMS : rate + FUNNEL_RATE_DEADBAND_CMS;
+}
+
 // Positive offset means nearer the right wall, and positive steer goes left.
-// The rate term turns on the heading before the offset builds up.
+// The operator aimed it at the exit: centre only near a wall, and steer on the
+// heading only when it really turns.
 int funnelSteer(const SensorData &d) {
   if (diagWithin(d, FUNNEL_DIAG_CM)) return FUNNEL_DIAG_STEER;
   const float offset = funnelOffsetCm();
-  const float p = fabs(offset) <= FUNNEL_DEADBAND_CM ? 0.0f : FUNNEL_KP * offset;
+  const bool near = funnelNearestCm() < FUNNEL_NEAR_CM && fabs(offset) > FUNNEL_DEADBAND_CM;
+  const float p = near ? FUNNEL_KP * offset : 0.0f;
   return FUNNEL_STEER_TRIM +
-         constrain((int)lround(p + FUNNEL_KD * funnelRateCmS()), -FUNNEL_MAX_STEER, FUNNEL_MAX_STEER);
+         constrain((int)lround(p + FUNNEL_KD * turnRateCmS()), -FUNNEL_MAX_STEER, FUNNEL_MAX_STEER);
 }
 
 uint8_t leaveFunnel(const __FlashStringHelper *why) {

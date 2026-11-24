@@ -9,5 +9,6 @@ void resetFunnelHeading();
 void updateFunnelHeading(const SensorData &d, unsigned long now);
 float funnelOffsetCm();   // capped L - R: positive = nearer the right wall
 float funnelRateCmS();    // low-passed d(L - R)/dt; kept while the stage is paused
+float funnelNearestCm();  // the closer side, capped
 
 #endif  // FUNNEL_HEADING_H
