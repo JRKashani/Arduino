@@ -86,6 +86,12 @@ int heldCorner(const SensorData &d, int corner, unsigned long now) {
   return cornerHeld;
 }
 
+// The front-right corner of the robot near the wall: steer away, no reverse.
+int diagGuard(const SensorData &d) {
+  if (!d.rightDiagValid) return 0;
+  return rampByProximity(d.rightDiagCm, WALL_DIAG_GUARD_START_CM, WALL_DIAG_GUARD_FULL_CM, WALL_DIAG_GUARD_STEER);
+}
+
 void updateArmed(const SensorData &d, int corner, unsigned long now) {
   if (corner > 0) cornerLastMs = now;
   if (d.frontValid && d.frontCm <= WALL_INNER_FRONT_CM) innerSeen = true;
@@ -177,7 +183,8 @@ void followWall(const SensorData &d, int corner, unsigned long now) {
   if (holding) pd = max(pd, 0);
   const bool fallingAway = armed && errorMm >= WALL_ARMED_ERR_CAP_MM;
   if (fallingAway) pd = max(pd, -WALL_ARMED_MAX_IN_STEER); // past the wall end, not round it
-  const int target = constrain(corner > 0 ? max(pd, corner) : pd,
+  const int away = max(corner, diagGuard(d));
+  const int target = constrain(away > 0 ? max(pd, away) : pd,
                                -WALL_FOLLOW_MAX_STEER, WALL_FOLLOW_MAX_STEER);
   lastSteer = slewLimit(lastSteer, target, WALL_FOLLOW_STEER_SLEW_PER_S, (now - lastSteerMs) / 1000.0f);
   lastSteerMs = now;

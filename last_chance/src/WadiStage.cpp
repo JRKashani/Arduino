@@ -55,7 +55,7 @@ bool bearingIntoMouth(unsigned long now) {
 
 // Flat legs inside the wadi are short, so flat only ends it after the known crossing time.
 bool crossed(unsigned long now) {
-  if (tiltDeg() >= TILT_TOLERANCE_DEG) flatSinceMs = now;
+  if (tiltDeg() >= WADI_FLAT_TILT_DEG) flatSinceMs = now;
   const unsigned long onSlopes = now - slopeStartMs;
   if (onSlopes >= WADI_MAX_MS) { Serial.println(F("WADI4 crossing time up -> STAGE 5")); return true; }
   if (onSlopes < WADI_MIN_MS || now - flatSinceMs < WADI_FLAT_END_MS) return false;
@@ -105,7 +105,7 @@ int bankSteer(unsigned long now) {
   const float dt = min((now - steerMs) / 1000.0f, 0.2f); // a front-stop wait is not turning
   steerMs = now;
   const bool climbing = fabs(pitchFiltDeg) >= WADI_CLIMB_PITCH_DEG;
-  if (fabs(rollFiltDeg) <= WADI_ROLL_DEADBAND_DEG) return climbing ? 0 : unwindSteer(dt);
+  if (!climbing && fabs(rollFiltDeg) < WADI_BANK_ROLL_DEG) return unwindSteer(dt);
   const int steer = rollSteer(climbing);
   bankTurn = constrain(bankTurn + steer * dt * WADI_UNWIND_FRACTION, -WADI_TURN_MAX, WADI_TURN_MAX);
   return steer;

@@ -41,7 +41,7 @@ const int FUNNEL_DIAG_STEER = 15;             // left, away from it
 const float FUNNEL_NARROW_CM = 70.0f;         // L + R: the wide mouth is past
 const float FUNNEL_FRONT_END_CM = 40.0f;      // the inner-corner wall ahead: Stage 3 turns there
 const float FUNNEL_EXIT_WIDTH_CM = 50.0f;     // L + R: only at the exit; at 67-72 the front saw a funnel wall
-const unsigned long FUNNEL_EXIT_MS = 500UL;   // left gone this long with the right valid
+const unsigned long FUNNEL_EXIT_MS = 200UL;   // left gone this long with the right valid; 500 was about 20 cm late (user)
 const unsigned long FUNNEL_MAX_MS = 9000UL;   // driving time, recoveries excluded; manual 3.3-8.5 s
 
 // Stage 3: from the funnel exit the right wall runs into one inner corner (about
@@ -71,6 +71,12 @@ const float WALL_ARMED_ERR_CAP_MM = 60.0f;    // once armed, a wall falling away
 // Fifth session: the cap alone still steered -20 to -25 as the wall fell away
 // (D and I terms), then the mouth -10: about 70 deg right, both hand-overs failed.
 const int WALL_ARMED_MAX_IN_STEER = 6;        // armed, wall falling away: at most this much toward it
+// Ninth session: every Stage 3 reverse (10 of 10) came from front-right <= 10 cm
+// at the 12 cm target, never from the front. Front-right now steers away instead;
+// only the front stop reverses in Stage 3 (the user: no back and forth).
+const float WALL_DIAG_GUARD_START_CM = 13.0f; // front-right this close: start steering away
+const float WALL_DIAG_GUARD_FULL_CM = 7.0f;
+const int WALL_DIAG_GUARD_STEER = 15;
 
 // Stage 4: the wadi mouth is 30-45 deg right of the wall end, the slopes
 // zigzag, and crossing them takes 11-16 s at speed 50 from the first slope.
@@ -105,6 +111,10 @@ const int WADI_LIGHT_MAX_STEER = 8;           // gentle: 14 helped it zigzag acr
 // it 120-150 deg, then across the flat to the other bank (sixth session).
 const float WADI_DOWNHILL_STEER = 8.0f;       // along the bank: drift down; 4 stayed on the bank
 const float WADI_PITCH_GAIN = 1.5f;           // per degree: nose up turns away, nose down turns back
+// Ninth session: roll +5..+6 with pitch 0 for 12 s (a mild tilt, not a bank) kept
+// the bank steering at +8..+11: a full circle, and never flat enough to end.
+const float WADI_BANK_ROLL_DEG = 7.0f;        // less roll (and not climbing) counts as flat
+const float WADI_FLAT_TILT_DEG = 7.0f;        // tilt under this counts as flat for the end
 const float WADI_CLIMB_LIGHT_GAIN = 20.0f;    // climbing with little roll: toward the light
 const float WADI_CLIMB_ROLL_DEG = 4.0f;       // climbing with more roll: full steer to the low side
 // The light bearing (LightRef): each LDR's darkest reading since Stage 3 is room light.
@@ -124,10 +134,10 @@ const int LIGHT_REF_MIN_EXCESS = 40;          // light above room light, both LD
 // the ratio read there is "ahead".
 const int LIGHT5_SWEEP_STEER = 20;            // pivot, about 2.2 s per 90 deg
 const unsigned long LIGHT5_SWEEP_HALF_MS = 1800UL; // wider: twice the brightest was the scan's end
-const float LIGHT5_LDR_GAIN = 40.0f;          // steer per unit of light bearing (LightRef)
+const float LIGHT5_LDR_GAIN = 55.0f;          // steer per unit of light bearing; 40 corrected too late
 const int LIGHT5_LDR_MAX_STEER = 25;
 const int LIGHT5_PWM = 45;                    // about 11 cm/s
-const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM - 1; // 2 ended a little left of the light
+const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM - 2; // 2 and 1 still ended left of the light
 const float LIGHT5_STOP_FRONT_CM = LIGHT_STOP_FRONT_CM; // 12 cm from the nose
 const float LIGHT5_SIDE_GAP_CM = 20.0f;       // front-right this far under the front: not the target
 const float LIGHT5_SIDE_CM = 25.0f;           // and this close: steer left past it

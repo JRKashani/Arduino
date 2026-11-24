@@ -92,8 +92,10 @@ void beginRecovery(const SensorData &d, bool diagBlocked, bool leftBlocked, unsi
 
 // True while something is in the way. Stops at once, reverses if it stays.
 bool handleBlocked(const SensorData &d, bool blockedAhead, unsigned long now) {
-  const bool diagBlocked = diagWithin(d, RECOVERY_DIAG_CM);
-  const bool leftBlocked = d.leftWallValid && d.leftWallCm <= RECOVERY_LEFT_CM;
+  // Stage 3 steers away from the side readings itself; only the front reverses it.
+  const bool sides = current != STAGE_WALL;
+  const bool diagBlocked = sides && diagWithin(d, RECOVERY_DIAG_CM);
+  const bool leftBlocked = sides && d.leftWallValid && d.leftWallCm <= RECOVERY_LEFT_CM;
   const bool blocked = blockedAhead || diagBlocked || leftBlocked;
   if (recovery.blockedConfirmed(blocked, now)) beginRecovery(d, diagBlocked, leftBlocked, now);
   else if (blocked) stopMotion();
