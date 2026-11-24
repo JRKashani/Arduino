@@ -147,7 +147,9 @@ wall ahead or ahead-right.
 Wall ends do not count until it is armed: 4 s into the stage and 1.5 s with no
 corner steering, or 10 s in. The first wall end after that is the wadi, never a
 corner to go round, and Stage 4 starts at the mouth. There is no outside-corner arc
-on this branch. Until the wall has read 35 cm or closer, a far or missing wall steers
+on this branch. Once a corner turn starts it holds for 0.8 s through front dropouts,
+and for 1.5 s after a recovery it may not steer toward the wall. A recovery also
+restarts the corner-quiet time. Until the wall has read 35 cm or closer, a far or missing wall steers
 as a 10 cm error. Sustained tilt hands over to Stage 4 at any time. After 25 s with
 no wall end, Stage 4 starts anyway.
 

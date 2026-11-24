@@ -44,6 +44,12 @@ const unsigned long WALL_ARM_MIN_MS = 4000UL; // wall ends ignored before this
 const unsigned long WALL_CORNER_QUIET_MS = 1500UL; // and until corner steering has been off this long
 const unsigned long WALL_ARM_MAX_MS = 10000UL;     // armed by now anyway; the end came at +9 to +11.5 s
 const unsigned long WALL_MAX_MS = 25000UL;    // no wall end by then: head for the wadi anyway
+// 2026-11-24: at the inner corner the front echo came and went; in each gap the
+// PD steered -20 to -25 back into the corner, three recoveries, stop.
+const unsigned long WALL_CORNER_HOLD_MS = 800UL; // keep the corner turn through front dropouts
+// User, same runs: straight after each reverse it turned right, into the wall
+// (R 29-30 for a 15 cm target gave -18 to -24).
+const unsigned long WALL_RESUME_NO_RIGHT_MS = 1500UL; // after a recovery: straight or left only
 
 // Stage 4: the wadi mouth is 30-45 deg right of the wall end, the slopes
 // zigzag, and crossing them takes 11-16 s at speed 50 from the first slope.

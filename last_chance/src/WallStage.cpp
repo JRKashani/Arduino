@@ -12,6 +12,10 @@ unsigned long wallStartMs = 0;
 unsigned long cornerLastMs = 0;
 bool armed = false;
 bool endReached = false;
+int cornerHeld = 0;        // last corner steer, held through front dropouts
+unsigned long cornerSeenMs = 0;
+unsigned long resumedMs = 0;
+bool resumed = false;      // a recovery just ended: no steering toward the wall yet
 // Following state, reset after a recovery.
 bool acquired = false;     // wall read close since the start or the last recovery
 bool cornerActive = false; // inside-corner steering on
@@ -29,6 +33,7 @@ uint8_t farCount = 0;
 void resetFollow(unsigned long now) {
   acquired = false;
   cornerActive = false;
+  cornerHeld = 0;
   derivInit = false;
   dErrFilt = 0.0f;
   lastSteer = 0;
@@ -68,6 +73,14 @@ int cornerSteer(const SensorData &d) {
   const int diag = d.rightDiagValid && wallAhead && !armed
       ? rampByProximity(d.rightDiagCm, CORNER_R45_START_CM, CORNER_R45_FULL_CM, CORNER_MAX_STEER) : 0;
   return max(front, diag);
+}
+
+// A clear front (valid and far) ends the turn at once; a dropout does not.
+int heldCorner(const SensorData &d, int corner, unsigned long now) {
+  if (corner > 0) { cornerHeld = corner; cornerSeenMs = now; return corner; }
+  const bool frontClear = d.frontValid && d.frontCm > CORNER_FRONT_START_CM;
+  if (frontClear || now - cornerSeenMs >= WALL_CORNER_HOLD_MS) cornerHeld = 0;
+  return cornerHeld;
 }
 
 void updateArmed(int corner, unsigned long now) {
@@ -146,7 +159,8 @@ void logFollow(const SensorData &d, float errorMm, int corner, int speed) {
 // cancel the turn; with none, PD alone, so it can still steer toward the wall.
 void followWall(const SensorData &d, int corner, unsigned long now) {
   const float errorMm = wallErrorMm(d);
-  const int pd = pdSteer(errorMm, now);
+  int pd = pdSteer(errorMm, now);
+  if (resumed && now - resumedMs < WALL_RESUME_NO_RIGHT_MS) pd = max(pd, 0);
   const int target = constrain(corner > 0 ? max(pd, corner) : pd,
                                -WALL_FOLLOW_MAX_STEER, WALL_FOLLOW_MAX_STEER);
   lastSteer = slewLimit(lastSteer, target, WALL_FOLLOW_STEER_SLEW_PER_S, (now - lastSteerMs) / 1000.0f);
@@ -168,17 +182,23 @@ void startWall(unsigned long now) {
   wallStartMs = cornerLastMs = now;
   armed = false;
   endReached = false;
+  resumed = false;
   resetFollow(now);
   resetWadiTilt();
 }
 
-void resumeWall(unsigned long now) { resetFollow(now); }
+// A recovery means something was in the way: the corner is not behind yet.
+void resumeWall(unsigned long now) {
+  resetFollow(now);
+  cornerLastMs = resumedMs = now;
+  resumed = true;
+}
 
 bool wallEndReached() { return endReached; }
 
 uint8_t runWall(const SensorData &d, unsigned long now) {
   if (wadiTiltConfirmed(now)) return toWadi(false, F("sustained tilt"));
-  const int corner = cornerSteer(d);
+  const int corner = heldCorner(d, cornerSteer(d), now);
   updateArmed(corner, now);
   updateAcquired(d);
   const bool ended = wallEnded(d, now);
