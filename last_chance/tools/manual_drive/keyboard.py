@@ -1,6 +1,8 @@
 """Non-blocking single-key reader for the Windows console."""
 import msvcrt
 
+from layout import to_latin
+
 _SPECIAL = {"H": "up", "P": "down", "K": "left", "M": "right"}
 
 
@@ -16,5 +18,5 @@ def read_keys():
         elif char == "\x03":
             raise KeyboardInterrupt
         else:
-            keys.append(char)
+            keys.append(to_latin(char))   # Hebrew layout works too
     return keys

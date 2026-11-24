@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 import protocol
+from layout import to_latin
 from link import Link, fields_warning
 from recorder import Recorder, status_text
 from session import Session
@@ -80,6 +81,18 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(protocol.parse_event("EVT,1234,SAFETY_BLOCK"), (1234, "SAFETY_BLOCK"))
         self.assertIsNone(fields_warning(FIELDS))
         self.assertIsNotNone(fields_warning(FIELDS[:-1]))
+
+
+class LayoutTests(unittest.TestCase):
+    def test_hebrew_layout_keys_map_to_latin(self):
+        typed = {"/": "q", "'": "w", "ש": "a", "ד": "s", "ג": "d", "מ": "n",
+                 "צ": "m", "י": "h", "ב": "c"}
+        for char, key in typed.items():
+            self.assertEqual(to_latin(char), key)
+
+    def test_latin_and_digits_unchanged(self):
+        for char in "qwasdn12345 ":
+            self.assertEqual(to_latin(char), char)
 
 
 class TeleopTests(unittest.TestCase):
