@@ -63,7 +63,7 @@ float wallErrorMm(const SensorData &d) {
   if (!rightUsable(d)) return WALL_LOST_ERR_MM;
   const float errorMm = d.rightWallCm * 10.0f - (float)RIGHT_WALL_FOLLOW_TARGET_MM;
   if (armed) return min(errorMm, WALL_ARMED_ERR_CAP_MM);
-  return acquired ? errorMm : min(errorMm, WALL_LOST_ERR_MM);
+  return constrain(errorMm, -WALL_ERR_CAP_MM, acquired ? WALL_ERR_CAP_MM : WALL_LOST_ERR_MM);
 }
 
 // A wall closing in ahead (nose) or ahead-right (45 deg) steers away early.
@@ -164,7 +164,7 @@ void logFollow(const SensorData &d, float errorMm, int corner, int speed) {
 // cancel the turn; with none, PD alone, so it can still steer toward the wall.
 // Only on a plain stretch of wall: not in a corner or just after a recovery.
 void updateIntegral(const SensorData &d, float errorMm, bool plain, unsigned long now) {
-  if (!plain || !acquired || !rightUsable(d)) return;
+  if (!plain || !acquired || !rightUsable(d) || fabs(errorMm) > WALL_I_BAND_MM) return;
   const float dt = min((now - lastSteerMs) / 1000.0f, 0.2f);
   iSteer = constrain(iSteer - WALL_KI * errorMm * dt, -WALL_I_MAX, WALL_I_MAX);
 }

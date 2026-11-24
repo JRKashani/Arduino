@@ -18,7 +18,9 @@
 // of 7 runs; L - R was already falling 5-13 cm/s, so the rate (heading) steers too.
 const int FUNNEL_PWM = 50;
 const int FUNNEL_STEER_TRIM = STAGE1_STEER_TRIM;
-const float FUNNEL_KP = 0.5f;                 // steer per cm of L - R
+const float FUNNEL_KP = 0.5f;                 // steer per cm of L - R, with a wall within FUNNEL_NEAR_CM
+const float FUNNEL_KP_FAR = 0.2f;             // gentle centring otherwise (user: it must centre)
+const int FUNNEL_FAR_MAX_STEER = 5;
 const float FUNNEL_KD = 1.0f;                 // steer per cm/s of L - R change
 const float FUNNEL_DEADBAND_CM = 3.0f;        // on the offset only
 const int FUNNEL_MAX_STEER = 15;              // about 30 deg/s
@@ -49,7 +51,7 @@ const float WALL_LOST_ERR_MM = 100.0f;        // a far or missing wall steers li
 const float WALL_ACQUIRE_CM = 35.0f;          // until the wall reads this close, errors are capped too
 const unsigned long WALL_ARM_MIN_MS = 4000UL; // wall ends ignored before this
 const unsigned long WALL_CORNER_QUIET_MS = 1500UL; // and until corner steering has been off this long
-const unsigned long WALL_ARM_MAX_MS = 10000UL;     // armed by now anyway; the end came at +9 to +11.5 s
+const unsigned long WALL_ARM_MAX_MS = 13000UL;     // armed by now anyway; 10 s fired at the corner of a slow run
 const unsigned long WALL_MAX_MS = 25000UL;    // no wall end by then: head for the wadi anyway
 // 2026-11-24: at the inner corner the front echo came and went; in each gap the
 // PD steered -20 to -25 back into the corner, three recoveries, stop.
@@ -62,7 +64,9 @@ const unsigned long WALL_RESUME_NO_RIGHT_MS = 1500UL; // after a recovery: strai
 // drifted out to 21-23 cm; at the wall end it chased the wall round its end.
 const float WALL_INNER_FRONT_CM = 35.0f;      // the inner corner: front at least this close
 const float WALL_KI = 0.07f;                  // steer per mm*s of error: learns the drift
-const float WALL_I_MAX = 10.0f;
+const float WALL_I_MAX = 6.0f;               // 10 wound up at once from a 15 cm start error
+const float WALL_I_BAND_MM = 40.0f;          // learn only this close to the line
+const float WALL_ERR_CAP_MM = 80.0f;         // larger errors steer like this: no +-25 swings
 const float WALL_ARMED_ERR_CAP_MM = 60.0f;    // once armed, a wall falling away is not chased
 // Fifth session: the cap alone still steered -20 to -25 as the wall fell away
 // (D and I terms), then the mouth -10: about 70 deg right, both hand-overs failed.
@@ -99,7 +103,7 @@ const int WADI_LIGHT_MAX_STEER = 8;           // gentle: 14 helped it zigzag acr
 // On a bank the pitch is the heading against the slope (negative = nose up). Roll
 // alone kept full steer while it ran along the bank (pitch 0, roll 13) and turned
 // it 120-150 deg, then across the flat to the other bank (sixth session).
-const float WADI_DOWNHILL_STEER = 4.0f;       // along the bank: drift down gently
+const float WADI_DOWNHILL_STEER = 8.0f;       // along the bank: drift down; 4 stayed on the bank
 const float WADI_PITCH_GAIN = 1.5f;           // per degree: nose up turns away, nose down turns back
 const float WADI_CLIMB_LIGHT_GAIN = 20.0f;    // climbing with little roll: toward the light
 const float WADI_CLIMB_ROLL_DEG = 4.0f;       // climbing with more roll: full steer to the low side
@@ -123,7 +127,7 @@ const unsigned long LIGHT5_SWEEP_HALF_MS = 1800UL; // wider: twice the brightest
 const float LIGHT5_LDR_GAIN = 40.0f;          // steer per unit of light bearing (LightRef)
 const int LIGHT5_LDR_MAX_STEER = 25;
 const int LIGHT5_PWM = 45;                    // about 11 cm/s
-const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM;
+const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM - 1; // 2 ended a little left of the light
 const float LIGHT5_STOP_FRONT_CM = LIGHT_STOP_FRONT_CM; // 12 cm from the nose
 const float LIGHT5_SIDE_GAP_CM = 20.0f;       // front-right this far under the front: not the target
 const float LIGHT5_SIDE_CM = 25.0f;           // and this close: steer left past it

@@ -101,7 +101,7 @@ const float WALL_FOLLOW_GAIN = 0.10;         // Kp: steer per mm of distance err
 const int WALL_FOLLOW_MAX_STEER = 25;        // clamp on the total (P+D) steer = max turn sharpness
 const float WALL_FOLLOW_DEADBAND_MM = 5.0;   // no P correction within this band (D still acts)
 // Derivative term: damps the weave and acts as a heading proxy (approach rate).
-const float WALL_FOLLOW_DERIV_GAIN = 0.30;   // Kd: steer per (mm/s); ~critical damping for Kp 0.10 (model: zeta~0.9)
+const float WALL_FOLLOW_DERIV_GAIN = 0.15;   // Kd: steer per (mm/s); 0.30 swung +-25 on the course (11-24)
 const unsigned long WALL_FOLLOW_DERIV_INTERVAL_MS = 100UL; // derivative recompute cadence (stable dt)
 const float WALL_FOLLOW_DERIV_LPF_ALPHA = 0.4f; // dError low-pass (0..1, higher = less smoothing)
 // Gain scheduling: Kp and Kd are tuned at DRIVE_SPEED and scale with DRIVE_SPEED / speed.
@@ -129,8 +129,8 @@ const unsigned long WALL_INVALID_HOLD_MS = 800UL; // dropped readings tolerated 
 // Inside corner anticipation: steer away as a wall closes in ahead.
 // front: center-relative nose distance. r45: raw slant of the right-45 sensor;
 // on a straight wall at 30 cm it reads ~(30-5.5)*sqrt(2) = ~35 cm.
-const float CORNER_FRONT_START_CM = 60.0f; // start steering away below this
-const float CORNER_FRONT_FULL_CM = 30.0f;  // full corner steer at/below this
+const float CORNER_FRONT_START_CM = 45.0f; // start steering away below this; 60 turned it off the wall early (11-24)
+const float CORNER_FRONT_FULL_CM = 28.0f;  // full corner steer at/below this
 // A straight wall at the target reads target * 1.41 on the 45 deg sensor; start just inside that.
 // At 28 fixed, a 15 cm target held the robot away from the wall and spun Stage 2.
 const float CORNER_R45_START_CM = RIGHT_WALL_FOLLOW_TARGET_MM / 10.0f * 1.41f - 3.0f; // 14 at 12 cm

@@ -66,8 +66,9 @@ float turnRateCmS() {
 int funnelSteer(const SensorData &d) {
   if (diagWithin(d, FUNNEL_DIAG_CM)) return FUNNEL_DIAG_STEER;
   const float offset = funnelOffsetCm();
-  const bool near = funnelNearestCm() < FUNNEL_NEAR_CM && fabs(offset) > FUNNEL_DEADBAND_CM;
-  const float p = near ? FUNNEL_KP * offset : 0.0f;
+  const bool near = funnelNearestCm() < FUNNEL_NEAR_CM;
+  const float far = constrain(FUNNEL_KP_FAR * offset, -(float)FUNNEL_FAR_MAX_STEER, (float)FUNNEL_FAR_MAX_STEER);
+  const float p = fabs(offset) <= FUNNEL_DEADBAND_CM ? 0.0f : (near ? FUNNEL_KP * offset : far);
   return FUNNEL_STEER_TRIM +
          constrain((int)lround(p + FUNNEL_KD * turnRateCmS()), -FUNNEL_MAX_STEER, FUNNEL_MAX_STEER);
 }
