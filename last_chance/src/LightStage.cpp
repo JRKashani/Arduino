@@ -1,21 +1,24 @@
 #include "LightStage.h"
 #include "CourseScript.h"
+#include "LightSweep.h"
 #include "Log.h"
 #include "MotionCapsule.h"
 #include "StageSensors.h"
 
 namespace {
 unsigned long phaseStartMs = 0;
-bool turning = false;
+bool aimed = false;
 float ldrLogRatio = 0.0f;   // low-passed ln(left / right)
+float aheadLogRatio = 0.0f; // the same, read when aimed by the sweep
 bool ldrInit = false;
 
-// Steer to hold the LDR ratio seen with the light dead ahead.
+// The right LDR reads 2-4x the left in room light, and near the light they are
+// about even, so "ahead" is whatever the ratio was when the sweep aimed it.
 int lightSteer(const SensorData &d) {
   const float sample = logf((d.ldrLeft + 1.0f) / (d.ldrRight + 1.0f));
-  ldrLogRatio = ldrInit ? ldrLogRatio + LIGHT5_LDR_ALPHA * (sample - ldrLogRatio) : sample;
-  ldrInit = true;
-  const float err = ldrLogRatio - logf(LIGHT5_AHEAD_RATIO);   // positive: light to the left
+  if (!ldrInit) { ldrLogRatio = aheadLogRatio = sample; ldrInit = true; }
+  ldrLogRatio += LIGHT5_LDR_ALPHA * (sample - ldrLogRatio);
+  const float err = ldrLogRatio - aheadLogRatio;   // positive: light to the left
   return LIGHT5_STEER_TRIM +
          constrain((int)lround(LIGHT5_LDR_GAIN * err), -LIGHT5_LDR_MAX_STEER, LIGHT5_LDR_MAX_STEER);
 }
@@ -31,12 +34,12 @@ bool atLight(const SensorData &d) {
   return frontWithin(d, LIGHT5_STOP_FRONT_CM) || diagWithin(d, LIGHT5_CONTACT_CM);
 }
 
-bool turnDone(unsigned long now) {
-  if (!turning) return true;
-  if (now - phaseStartMs < LIGHT5_TURN_MS) { driveContinuous(0, LIGHT5_TURN_STEER); return false; }
-  turning = false;
+bool sweepDone(const SensorData &d, unsigned long now) {
+  if (aimed) return true;
+  if (!runLightSweep(d, now)) return false;
+  aimed = true;
   phaseStartMs = now;
-  Serial.println(F("LIGHT5 turned, driving at the light"));
+  Serial.println(F("LIGHT5 aimed at the brightest, driving"));
   return true;
 }
 
@@ -57,12 +60,13 @@ void logLight(const SensorData &d, int steer) {
 
 void startLight(unsigned long now) {
   phaseStartMs = now;
-  turning = LIGHT5_TURN_MS > 0;
+  aimed = false;
   ldrInit = false;
+  startLightSweep(now);
 }
 
 bool runLight(const SensorData &d, unsigned long now) {
-  if (!turnDone(now)) return true;
+  if (!sweepDone(d, now)) return true;
   if (atLight(d)) return finish(F("at the light"));
   if (now - phaseStartMs >= LIGHT5_MAX_MS) return finish(F("timed out"));
   const int steer = sideObstacle(d) ? LIGHT5_SIDE_STEER : lightSteer(d);

@@ -173,12 +173,12 @@ const unsigned long SELF_START_SETTLE_MS = 5000UL; // the uploader's resets come
 
 // Stage 4
 const float TILT_TOLERANCE_DEG = 5.0;            // below this counts as flat
-const float ROLL_CORRECTION_GAIN = 1.8;          // steer per degree; 1.0 too weak, 2.5 too strong (11-24)
+const float ROLL_CORRECTION_GAIN = 1.5;          // steer per degree; 1.0 too weak, 1.8 zigzagged (11-24)
 const float WADI_ROLL_TAU_S = 0.4f;              // roll low-pass
 const float WADI_ENTRY_TILT_DEG = 6.0f;          // flat floor peaks under 5 filtered
 const unsigned long WADI_TILT_CONFIRM_MS = 300UL;
 const float WADI_ROLL_DEADBAND_DEG = 2.0f;
-const int WADI_MAX_STEER = 18;                   // also the full steer when climbing
+const int WADI_MAX_STEER = 15;                   // also the full steer when climbing
 
 // Stage 5: stop this far from the light's pole, measured from the nose.
 const float LIGHT_STOP_DISTANCE_CM = 12.0;

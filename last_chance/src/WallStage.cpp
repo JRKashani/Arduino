@@ -12,6 +12,8 @@ unsigned long wallStartMs = 0;
 unsigned long cornerLastMs = 0;
 bool armed = false;
 bool endReached = false;
+bool innerSeen = false;    // the front came within WALL_INNER_FRONT_CM
+float iSteer = 0.0f;       // learned steer toward the wall that holds the line
 int cornerHeld = 0;        // last corner steer, held through front dropouts
 unsigned long cornerSeenMs = 0;
 unsigned long resumedMs = 0;
@@ -60,6 +62,7 @@ void updateAcquired(const SensorData &d) {
 float wallErrorMm(const SensorData &d) {
   if (!rightUsable(d)) return WALL_LOST_ERR_MM;
   const float errorMm = d.rightWallCm * 10.0f - (float)RIGHT_WALL_FOLLOW_TARGET_MM;
+  if (armed) return min(errorMm, WALL_ARMED_ERR_CAP_MM);
   return acquired ? errorMm : min(errorMm, WALL_LOST_ERR_MM);
 }
 
@@ -83,12 +86,13 @@ int heldCorner(const SensorData &d, int corner, unsigned long now) {
   return cornerHeld;
 }
 
-void updateArmed(int corner, unsigned long now) {
+void updateArmed(const SensorData &d, int corner, unsigned long now) {
   if (corner > 0) cornerLastMs = now;
+  if (d.frontValid && d.frontCm <= WALL_INNER_FRONT_CM) innerSeen = true;
   if (armed) return;
   const unsigned long elapsed = now - wallStartMs;
   if (elapsed < WALL_ARM_MAX_MS &&
-      (elapsed < WALL_ARM_MIN_MS || now - cornerLastMs < WALL_CORNER_QUIET_MS)) return;
+      (!innerSeen || elapsed < WALL_ARM_MIN_MS || now - cornerLastMs < WALL_CORNER_QUIET_MS)) return;
   armed = true;
   Serial.print(F("WALL3 armed: inner corner behind after ")); Serial.print(elapsed);
   Serial.println(F("ms"));
@@ -151,16 +155,26 @@ void logFollow(const SensorData &d, float errorMm, int corner, int speed) {
     Serial.print(F("mm dErr=")); Serial.print(dErrFilt, 0);
     Serial.print(F(" steer=")); Serial.print(lastSteer);
     Serial.print(F(" crn=")); Serial.print(corner);
+    Serial.print(F(" i=")); Serial.print(iSteer, 1);
     Serial.print(F(" spd=")); Serial.print(speed);
     Serial.print(F(" armed=")); Serial.println(armed));
 }
 
 // While a corner is ahead the more-away command wins, so the D term cannot
 // cancel the turn; with none, PD alone, so it can still steer toward the wall.
+// Only on a plain stretch of wall: not in a corner or just after a recovery.
+void updateIntegral(const SensorData &d, float errorMm, bool plain, unsigned long now) {
+  if (!plain || !acquired || !rightUsable(d)) return;
+  const float dt = min((now - lastSteerMs) / 1000.0f, 0.2f);
+  iSteer = constrain(iSteer - WALL_KI * errorMm * dt, -WALL_I_MAX, WALL_I_MAX);
+}
+
 void followWall(const SensorData &d, int corner, unsigned long now) {
   const float errorMm = wallErrorMm(d);
-  int pd = pdSteer(errorMm, now);
-  if (resumed && now - resumedMs < WALL_RESUME_NO_RIGHT_MS) pd = max(pd, 0);
+  const bool holding = resumed && now - resumedMs < WALL_RESUME_NO_RIGHT_MS;
+  updateIntegral(d, errorMm, corner == 0 && !holding, now);
+  int pd = pdSteer(errorMm, now) + (int)lround(iSteer);
+  if (holding) pd = max(pd, 0);
   const int target = constrain(corner > 0 ? max(pd, corner) : pd,
                                -WALL_FOLLOW_MAX_STEER, WALL_FOLLOW_MAX_STEER);
   lastSteer = slewLimit(lastSteer, target, WALL_FOLLOW_STEER_SLEW_PER_S, (now - lastSteerMs) / 1000.0f);
@@ -183,6 +197,8 @@ void startWall(unsigned long now) {
   armed = false;
   endReached = false;
   resumed = false;
+  innerSeen = false;
+  iSteer = 0.0f;
   resetFollow(now);
   resetWadiTilt();
 }
@@ -199,7 +215,7 @@ bool wallEndReached() { return endReached; }
 uint8_t runWall(const SensorData &d, unsigned long now) {
   if (wadiTiltConfirmed(now)) return toWadi(false, F("sustained tilt"));
   const int corner = heldCorner(d, cornerSteer(d), now);
-  updateArmed(corner, now);
+  updateArmed(d, corner, now);
   updateAcquired(d);
   const bool ended = wallEnded(d, now);
   if (armed && ended) return toWadi(true, F("wall end"));

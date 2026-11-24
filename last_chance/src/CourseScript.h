@@ -50,6 +50,13 @@ const unsigned long WALL_CORNER_HOLD_MS = 800UL; // keep the corner turn through
 // User, same runs: straight after each reverse it turned right, into the wall
 // (R 29-30 for a 15 cm target gave -18 to -24).
 const unsigned long WALL_RESUME_NO_RIGHT_MS = 1500UL; // after a recovery: straight or left only
+// Fourth session: partial corner turns (front 44-48) armed it before the real
+// inner corner (front 27-35 in every log); it then steered -11 to -16 and still
+// drifted out to 21-23 cm; at the wall end it chased the wall round its end.
+const float WALL_INNER_FRONT_CM = 35.0f;      // the inner corner: front at least this close
+const float WALL_KI = 0.07f;                  // steer per mm*s of error: learns the drift
+const float WALL_I_MAX = 10.0f;
+const float WALL_ARMED_ERR_CAP_MM = 60.0f;    // once armed, a wall falling away is not chased
 
 // Stage 4: the wadi mouth is 30-45 deg right of the wall end, the slopes
 // zigzag, and crossing them takes 11-16 s at speed 50 from the first slope.
@@ -68,7 +75,7 @@ const unsigned long WADI_MAX_MS = 25000UL;    // from the first slope, then Stag
 // 2026-11-24 second session: 10 was too gentle (user: sharper on the flat), and
 // on a bank met head-on (pitch -13, roll -4 to -6) roll steering was too slow.
 const int WADI_UNWIND_STEER = 14;              // 20 was too strong (user, third session)
-const float WADI_UNWIND_FRACTION = 1.0f;      // of the bank turn to undo; 0 = never
+const float WADI_UNWIND_FRACTION = 0.5f;      // of the bank turn to undo; all of it zigzagged bank to bank
 const float WADI_TURN_MAX = 30.0f;            // steer x s remembered, about 60 deg
 const float WADI_CLIMB_PITCH_DEG = 8.0f;      // climbing a bank: full steer to the low side
 
@@ -79,12 +86,14 @@ const float WADI_CLIMB_PITCH_DEG = 8.0f;      // climbing a bank: full steer to 
 // ahead L/R was 0.8-1.0, and 0.1-0.3 with it off to the right; three runs at
 // 0.65-0.9 still passed it on the right, so dead ahead is above that. Third
 // session: gain 20 turned too little, ended with the light left at 1.0-2.5.
-const float LIGHT5_AHEAD_RATIO = 1.1f;        // LDR left/right with the light dead ahead
-const float LIGHT5_LDR_GAIN = 35.0f;          // steer per unit of ln(ratio / ahead)
+// Fourth session: it always started steering right (the right LDR is brighter in
+// room light). Now a sweep aims it at the brightest direction (sum of both), and
+// the ratio read there is "ahead".
+const int LIGHT5_SWEEP_STEER = 20;            // pivot, about 2.2 s per 90 deg
+const unsigned long LIGHT5_SWEEP_HALF_MS = 1400UL; // about 55 deg each side
+const float LIGHT5_LDR_GAIN = 40.0f;          // steer per unit of ln(ratio / ahead)
 const int LIGHT5_LDR_MAX_STEER = 25;
 const float LIGHT5_LDR_ALPHA = 0.3f;          // low-pass per sample
-const int LIGHT5_TURN_STEER = 20;             // optional pivot first, positive = left
-const unsigned long LIGHT5_TURN_MS = 0UL;     // 0 = none; about 2.2 s per 90 deg
 const int LIGHT5_PWM = 45;                    // about 11 cm/s
 const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM;
 const float LIGHT5_STOP_FRONT_CM = LIGHT_STOP_FRONT_CM; // 12 cm from the nose
