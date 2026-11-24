@@ -62,6 +62,9 @@ const float WALL_INNER_FRONT_CM = 35.0f;      // the inner corner: front at leas
 const float WALL_KI = 0.07f;                  // steer per mm*s of error: learns the drift
 const float WALL_I_MAX = 10.0f;
 const float WALL_ARMED_ERR_CAP_MM = 60.0f;    // once armed, a wall falling away is not chased
+// Fifth session: the cap alone still steered -20 to -25 as the wall fell away
+// (D and I terms), then the mouth -10: about 70 deg right, both hand-overs failed.
+const int WALL_ARMED_MAX_IN_STEER = 6;        // armed, wall falling away: at most this much toward it
 
 // Stage 4: the wadi mouth is 30-45 deg right of the wall end, the slopes
 // zigzag, and crossing them takes 11-16 s at speed 50 from the first slope.
@@ -91,7 +94,8 @@ const float WADI_CLIMB_PITCH_DEG = 8.0f;      // climbing a bank: full steer to 
 // toward it when climbing; no slope phases, it steers from the start.
 const float WADI_LIGHT_GAIN = 10.0f;          // steer per unit of light bearing, on the flat
 const int WADI_LIGHT_MAX_STEER = 14;
-const float WADI_CLIMB_LIGHT_GAIN = 20.0f;    // climbing: toward the light, up to WADI_MAX_STEER
+const float WADI_CLIMB_LIGHT_GAIN = 20.0f;    // climbing with little roll: toward the light
+const float WADI_CLIMB_ROLL_DEG = 4.0f;       // climbing with more roll: full steer to the low side
 // The light bearing (LightRef): each LDR's darkest reading since Stage 3 is room light.
 const float LIGHT_REF_SOFT = 10.0f;           // added to both, so near-dark readings stay calm
 const float LIGHT_REF_ALPHA = 0.3f;           // low-pass per sample
@@ -118,6 +122,7 @@ const float LIGHT5_SIDE_GAP_CM = 20.0f;       // front-right this far under the 
 const float LIGHT5_SIDE_CM = 25.0f;           // and this close: steer left past it
 const int LIGHT5_SIDE_STEER = 10;
 const float LIGHT5_CONTACT_CM = 6.0f;         // front-right this close: stop
+const float LIGHT5_CLOSE_CM = 30.0f;          // front seen this close, then lost: at the light
 const unsigned long LIGHT5_MAX_MS = 15000UL;  // about 165 cm
 
 #endif  // COURSE_SCRIPT_H

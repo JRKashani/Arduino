@@ -9,13 +9,16 @@
 namespace {
 unsigned long phaseStartMs = 0;
 bool aimed = false;
+bool closeSeen = false;     // the front read the light close
+float aimBearing = 0.0f;    // the bearing when the sweep aimed it: straight ahead
 
-// Holding the ratio seen when aimed drifted: the room light's share shrinks as
-// the light nears. The bearing has the room light taken off (LightRef).
+// The bearing (room light taken off, LightRef) still read -0.8 straight after a
+// good aim, so it swung right and bowed in. Ahead is the bearing at the aim.
 int lightSteer() {
   if (!lightRefUsable()) return LIGHT5_STEER_TRIM;
+  const float err = lightBearing() - aimBearing;
   return LIGHT5_STEER_TRIM +
-         constrain((int)lround(LIGHT5_LDR_GAIN * lightBearing()), -LIGHT5_LDR_MAX_STEER, LIGHT5_LDR_MAX_STEER);
+         constrain((int)lround(LIGHT5_LDR_GAIN * err), -LIGHT5_LDR_MAX_STEER, LIGHT5_LDR_MAX_STEER);
 }
 
 // The target's face reads on both front sensors as it closes. Front-right far
@@ -25,14 +28,19 @@ bool sideObstacle(const SensorData &d) {
   return !d.frontValid || d.rightDiagCm + LIGHT5_SIDE_GAP_CM <= frontNearCm(d);
 }
 
+// Very close and at an angle the front echo drops out (it hit the light at
+// 22.2 cm with no stop), so losing it once close counts too.
 bool atLight(const SensorData &d) {
-  return frontWithin(d, LIGHT5_STOP_FRONT_CM) || diagWithin(d, LIGHT5_CONTACT_CM);
+  if (frontWithin(d, LIGHT5_CLOSE_CM)) closeSeen = true;
+  return frontWithin(d, LIGHT5_STOP_FRONT_CM) || diagWithin(d, LIGHT5_CONTACT_CM) ||
+         (closeSeen && !d.frontValid);
 }
 
 bool sweepDone(const SensorData &d, unsigned long now) {
   if (aimed) return true;
   if (!runLightSweep(d, now)) return false;
   aimed = true;
+  aimBearing = lightBearing();
   phaseStartMs = now;
   Serial.println(F("LIGHT5 aimed at the brightest, driving"));
   return true;
@@ -56,6 +64,7 @@ void logLight(const SensorData &d, int steer) {
 void startLight(unsigned long now) {
   phaseStartMs = now;
   aimed = false;
+  closeSeen = false;
   startLightSweep(now);
 }
 

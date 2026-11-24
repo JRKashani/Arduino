@@ -175,6 +175,8 @@ void followWall(const SensorData &d, int corner, unsigned long now) {
   updateIntegral(d, errorMm, corner == 0 && !holding, now);
   int pd = pdSteer(errorMm, now) + (int)lround(iSteer);
   if (holding) pd = max(pd, 0);
+  const bool fallingAway = armed && errorMm >= WALL_ARMED_ERR_CAP_MM;
+  if (fallingAway) pd = max(pd, -WALL_ARMED_MAX_IN_STEER); // past the wall end, not round it
   const int target = constrain(corner > 0 ? max(pd, corner) : pd,
                                -WALL_FOLLOW_MAX_STEER, WALL_FOLLOW_MAX_STEER);
   lastSteer = slewLimit(lastSteer, target, WALL_FOLLOW_STEER_SLEW_PER_S, (now - lastSteerMs) / 1000.0f);

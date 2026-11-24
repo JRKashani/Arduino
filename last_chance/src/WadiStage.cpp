@@ -73,8 +73,10 @@ int timedUnwind(float dt) {
 
 // Negative roll = right side low = riding the left bank, so steer right.
 // Climbing one (steep pitch) turns at full steer, whatever the roll.
-// Climbing turns toward the light when it can see it (user), else to the low side.
+// Climbing with a high roll: full steer to the low side (the light said "ahead"
+// and it climbed straight up). Head-on, with little roll: toward the light (user).
 int climbSteer() {
+  if (fabs(rollFiltDeg) >= WADI_CLIMB_ROLL_DEG) return rollFiltDeg > 0.0f ? WADI_MAX_STEER : -WADI_MAX_STEER;
   if (lightRefUsable())
     return constrain((int)lround(WADI_CLIMB_LIGHT_GAIN * lightBearing()), -WADI_MAX_STEER, WADI_MAX_STEER);
   return rollFiltDeg > 0.0f ? WADI_MAX_STEER : -WADI_MAX_STEER;
