@@ -81,8 +81,9 @@ read, so a reset starts the run:
   the countdown, so press it twice.
 - **With the PC tool:** opening the port resets the board, and the first line
   from the PC cancels the countdown, so testing works as before.
-- **After an upload** nothing talks to the board, so it drives off 3 s after boot.
-  Keep the wheels off the table, or start the PC tool right away.
+- **After an upload** it does not start: each build carries its time
+  (`BUILD_STAMP` in `platformio.ini`), and the first boot with a new one only stores
+  it (green LED). Every reset after that arms the countdown as usual.
 
 ## 5. Files
 

@@ -167,6 +167,7 @@ const int AUTO_MAX_STAGE = 5;                    // highest implemented stage
 const unsigned long SELF_START_DELAY_MS = 3000UL; // countdown after boot
 const int SELF_START_EEPROM_ADDR = 0;            // flag: a second reset cancels
 const uint8_t SELF_START_FLAG = 0xA5;
+const int SELF_START_STAMP_ADDR = 1;            // 4 bytes: build stamp last booted
 
 // Stage 4
 const float TILT_TOLERANCE_DEG = 5.0;            // below this counts as flat
