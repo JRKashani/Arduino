@@ -67,9 +67,9 @@ const unsigned long WADI_MAX_MS = 25000UL;    // from the first slope, then Stag
 // way until that turn is undone (steer x seconds, about 2 deg each).
 // 2026-11-24 second session: 10 was too gentle (user: sharper on the flat), and
 // on a bank met head-on (pitch -13, roll -4 to -6) roll steering was too slow.
-const int WADI_UNWIND_STEER = 20;
+const int WADI_UNWIND_STEER = 14;              // 20 was too strong (user, third session)
 const float WADI_UNWIND_FRACTION = 1.0f;      // of the bank turn to undo; 0 = never
-const float WADI_TURN_MAX = 40.0f;            // steer x s remembered, about 80 deg
+const float WADI_TURN_MAX = 30.0f;            // steer x s remembered, about 60 deg
 const float WADI_CLIMB_PITCH_DEG = 8.0f;      // climbing a bank: full steer to the low side
 
 // Stage 5: from the wadi exit the light stands straight ahead, 85-110 cm away.
