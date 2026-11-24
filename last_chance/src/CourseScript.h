@@ -29,7 +29,9 @@ const float FUNNEL_RECOVERY_RATE_CMS = 2.0f;  // recovery turns away from the si
 // Fourth session: aimed at the exit, the narrowing alone (R 36 -> 23 with L capped)
 // steered it +16 into the left wall. The operator's aim holds unless a wall is near
 // or the robot really turns: narrowing changes L - R by up to about 6 cm/s.
-const float FUNNEL_NEAR_CM = 20.0f;          // centering only with a wall this close
+// Sixth session: at the exit (33-46 cm wide) 20 cm is just centred, so it steered
+// 10-13 for 2 s and left the funnel 30-50 deg off; the walls came no closer than 14.
+const float FUNNEL_NEAR_CM = 13.0f;          // centering only with a wall this close
 const float FUNNEL_RATE_DEADBAND_CMS = 6.0f;
 const float FUNNEL_SIDE_CAP_CM = 60.0f;       // farther or no return counts as this; 40 hid the left wall at the mouth
 const float FUNNEL_DIAG_CM = 11.0f;           // front-right this close: steer off the wall. Manual runs read 12.5-15 near the exit
@@ -92,8 +94,13 @@ const float WADI_CLIMB_PITCH_DEG = 8.0f;      // climbing a bank: full steer to 
 // Fifth session (user): turning toward the light was the right way, also on the
 // first climb. Stage 4 steers on the light bearing (LightRef) on the flat, and
 // toward it when climbing; no slope phases, it steers from the start.
-const float WADI_LIGHT_GAIN = 10.0f;          // steer per unit of light bearing, on the flat
-const int WADI_LIGHT_MAX_STEER = 14;
+const float WADI_LIGHT_GAIN = 6.0f;           // steer per unit of light bearing, on the flat
+const int WADI_LIGHT_MAX_STEER = 8;           // gentle: 14 helped it zigzag across the flat
+// On a bank the pitch is the heading against the slope (negative = nose up). Roll
+// alone kept full steer while it ran along the bank (pitch 0, roll 13) and turned
+// it 120-150 deg, then across the flat to the other bank (sixth session).
+const float WADI_DOWNHILL_STEER = 4.0f;       // along the bank: drift down gently
+const float WADI_PITCH_GAIN = 1.5f;           // per degree: nose up turns away, nose down turns back
 const float WADI_CLIMB_LIGHT_GAIN = 20.0f;    // climbing with little roll: toward the light
 const float WADI_CLIMB_ROLL_DEG = 4.0f;       // climbing with more roll: full steer to the low side
 // The light bearing (LightRef): each LDR's darkest reading since Stage 3 is room light.

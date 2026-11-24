@@ -73,18 +73,25 @@ int timedUnwind(float dt) {
 
 // Negative roll = right side low = riding the left bank, so steer right.
 // Climbing one (steep pitch) turns at full steer, whatever the roll.
-// Climbing with a high roll: full steer to the low side (the light said "ahead"
-// and it climbed straight up). Head-on, with little roll: toward the light (user).
-int climbSteer() {
-  if (fabs(rollFiltDeg) >= WADI_CLIMB_ROLL_DEG) return rollFiltDeg > 0.0f ? WADI_MAX_STEER : -WADI_MAX_STEER;
+// Head-on, with little roll: toward the light (user), else to the low side.
+int headOnSteer() {
   if (lightRefUsable())
     return constrain((int)lround(WADI_CLIMB_LIGHT_GAIN * lightBearing()), -WADI_MAX_STEER, WADI_MAX_STEER);
   return rollFiltDeg > 0.0f ? WADI_MAX_STEER : -WADI_MAX_STEER;
 }
 
+// On a bank (positive roll = the right bank, downhill is left). Nose up: still
+// climbing it, turn downhill. Level: along it, drift down. Nose down: coming
+// off, turn back toward it so it leaves the bank lined up with the wadi (user).
+int slopeSteer() {
+  const float downhill = rollFiltDeg > 0.0f ? 1.0f : -1.0f;
+  const float steer = downhill * (WADI_DOWNHILL_STEER - WADI_PITCH_GAIN * pitchFiltDeg);
+  return constrain((int)lround(steer), -WADI_MAX_STEER, WADI_MAX_STEER);
+}
+
 int rollSteer(bool climbing) {
-  if (climbing) return climbSteer();
-  return steerFromRoll(rollFiltDeg, ROLL_CORRECTION_GAIN, WADI_ROLL_DEADBAND_DEG, WADI_MAX_STEER);
+  if (climbing && fabs(rollFiltDeg) < WADI_CLIMB_ROLL_DEG) return headOnSteer();
+  return slopeSteer();
 }
 
 // On the flat: toward the light; the remembered turn is the fallback in the dark.
