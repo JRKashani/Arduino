@@ -83,6 +83,13 @@ const int WADI_UNWIND_STEER = 14;              // 20 was too strong (user, third
 const float WADI_UNWIND_FRACTION = 0.5f;      // of the bank turn to undo; all of it zigzagged bank to bank
 const float WADI_TURN_MAX = 30.0f;            // steer x s remembered, about 60 deg
 const float WADI_CLIMB_PITCH_DEG = 8.0f;      // climbing a bank: full steer to the low side
+// Fourth session run 3: ln(L/R) was -0.25 at the first slope, slid to -1.77 while
+// stuck on the right bank (turned well left), and the unwind only got it back to
+// -0.7. On the flat it now steers back to the first-slope reading instead.
+const float WADI_LIGHT_GAIN = 10.0f;          // steer per unit of ln(L/R) change
+const int WADI_LIGHT_MAX_STEER = 14;
+const float WADI_LIGHT_ALPHA = 0.3f;          // low-pass per sample
+const int WADI_LIGHT_MIN_SUM = 80;            // L + R below this: too dark, unwind instead
 
 // Stage 5: from the wadi exit the light stands straight ahead, 85-110 cm away.
 // The front sensor sees its base the whole way (manual: 90 cm down to 16).

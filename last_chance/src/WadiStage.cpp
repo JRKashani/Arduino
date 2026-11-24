@@ -3,6 +3,8 @@
 #include "ImuCapsule.h"
 #include "Log.h"
 #include "MotionCapsule.h"
+#include "SensorsCapsule.h"
+#include "WadiLight.h"
 #include <Control.h>
 
 namespace {
@@ -36,6 +38,7 @@ void beginSlopes(unsigned long now, const __FlashStringHelper *why) {
   slopeSeen = true;
   slopeStartMs = flatSinceMs = steerMs = now;
   bankTurn = 0.0f;
+  resetWadiLight();
   Serial.print(F("WADI4 ")); Serial.println(why);
 }
 
@@ -58,7 +61,7 @@ bool crossed(unsigned long now) {
 }
 
 // Back on the flat: steer the other way until the bank turn is undone.
-int unwindSteer(float dt) {
+int timedUnwind(float dt) {
   if (fabs(bankTurn) < WADI_UNWIND_STEER * dt) { bankTurn = 0.0f; return 0; }
   const int steer = bankTurn > 0.0f ? -WADI_UNWIND_STEER : WADI_UNWIND_STEER;
   bankTurn += steer * dt;
@@ -70,6 +73,13 @@ int unwindSteer(float dt) {
 int rollSteer(bool climbing) {
   if (climbing) return rollFiltDeg > 0.0f ? WADI_MAX_STEER : -WADI_MAX_STEER;
   return steerFromRoll(rollFiltDeg, ROLL_CORRECTION_GAIN, WADI_ROLL_DEADBAND_DEG, WADI_MAX_STEER);
+}
+
+// The light knows the heading; the remembered turn is the fallback in the dark.
+int unwindSteer(float dt) {
+  if (!wadiLightUsable()) return timedUnwind(dt);
+  bankTurn = 0.0f;
+  return wadiLightSteer();
 }
 
 int bankSteer(unsigned long now) {
@@ -89,7 +99,8 @@ void steerOnRoll(unsigned long now) {
     Serial.print(F("WADI4 roll=")); Serial.print(rollFiltDeg, 1);
     Serial.print(F(" pitch=")); Serial.print(pitchFiltDeg, 1);
     Serial.print(F(" steer=")); Serial.print(steer);
-    Serial.print(F(" owed=")); Serial.println(bankTurn, 1));
+    Serial.print(F(" owed=")); Serial.print(bankTurn, 1);
+    Serial.print(F(" light=")); Serial.println(wadiLightErr(), 2));
 }
 } // namespace
 
@@ -118,6 +129,7 @@ bool runWadi(unsigned long now) {
   updateRoll(now);
   if (!slopeSeen) { findSlope(now); return true; }
   if (crossed(now)) return false;
+  updateWadiLight(latestSensorData());
   steerOnRoll(now);
   return true;
 }
