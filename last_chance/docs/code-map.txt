@@ -1,0 +1,72 @@
+CODE MAP
+Paths are relative to the project folder. The course firmware is the
+PlatformIO environment "auto_drive" (platformio.ini).
+Build and upload: pio run -e auto_drive -t upload
+
+FIRMWARE FLOW (auto_drive)
+  src/auto_drive/main.cpp      setup(): motors stopped, self-start armed, sensors and
+                               accelerometer set up. loop(): read PC commands, read
+                               sensors, run the stage manager, send a log record.
+  src/StageManager.cpp         The state machine over Stages 1-5. Starts each stage,
+                               runs it every loop, switches on its exit event.
+                               Safety layer: front stop (frontBlocked) and reverse
+                               recovery (handleBlocked, runRecovery) in Stages 2-3.
+
+STAGE CONTROLLERS
+  Stage 1-2  src/EntryStages.cpp     runApproach (Stage 1, open loop)
+                                     runFunnel, funnelSteer (Stage 2, PD centring)
+             src/FunnelHeading.cpp   L - R and its filtered rate of change (the D term)
+  Stage 3    src/WallStage.cpp       runWall, followWall, pdSteer (PID wall following),
+                                     cornerSteer, heldCorner, diagGuard (avoidance),
+                                     updateArmed, wallEnded (script logic)
+  Stage 4    src/WadiStage.cpp       runWadi, bankSteer, slopeSteer, headOnSteer,
+                                     pivotDue/pivotSteer, unwindSteer, crossed (exit)
+  Stage 5    src/LightSweep.cpp      the search scan (pivot right, scan left, back to peak)
+             src/LightStage.cpp      runLight, lightSteer (P on light bearing), atLight (stop)
+  Stage 4-5  src/LightRef.cpp        light bearing = ln(L/R) with room light removed
+
+CONSTANTS (all tuning numbers, with the test evidence behind each)
+  src/CourseScript.h           per-stage numbers: gains, limits, times, thresholds
+  src/DEFINE.h                 pins, sensor offsets, shared limits, Stage 1 trim
+  src/MotorCalibration.h       measured wheel balance (bias) and turn/distance tables
+
+SHARED CONTROL HELPERS (library, unit-tested on the PC)
+  lib/Control/Control.cpp      steerFromPD, rampByProximity, slewLimit,
+                               compensateDeadzone, scaleSpeedBySteer, speedGainScale
+  lib/Recovery/Recovery.cpp    reverse recovery timing: confirm block, back up, pivot
+
+HARDWARE LAYER
+  src/SensorsCapsule.cpp       2 VL53L0X side lasers, 2 HC-SR04 (front, 45 deg
+                               front-right), 2 LDRs: calibration, median filters
+  src/StageSensors.h           small helpers on the sensor data (frontNearCm, ...)
+  src/ImuCapsule.cpp           ADXL335 accelerometer: roll and pitch, zeroed at boot
+  src/MotionCapsule.cpp        driveContinuous(speed, steer, bias) -> motor driver
+                               (library SteeringDualH: two H-bridges)
+
+START, LEDS, PC LINK
+  src/auto_drive/SelfStart.cpp cable-free start: reset -> 3 s countdown -> full course;
+                               second reset cancels
+  src/auto_drive/StageLeds.cpp blinks the stage number at each stage change
+  src/auto_drive/AutoDrive.cpp start a stage from the PC (keys 1-5), self run, trims
+  src/manual_drive/            serial link, manual driving, per-loop sample log
+  lib/ManualCommand/           parser for the PC command lines
+
+PC TOOLS (Python, in tools/)
+  tools/manual_drive/manual_drive.py   drive / start auto runs, record each session
+                                       into auto_sessions/<time>/ (serial.log,
+                                       samples.csv, events)
+  tools/manual_drive/plot_runs.py,
+  summary.py                           plots and summaries of recorded runs
+  tools/distance_test/                 distance sensor calibration tests
+  tools/imu_tilt/                      accelerometer calibration and tilt tests
+
+OTHER ENVIRONMENTS IN platformio.ini
+  manual_drive    drive by keyboard from the PC and record sensor data
+  imu_tilt        accelerometer test firmware
+  distance_test   distance sensor test firmware
+  native          unit tests on the PC (lib/ code)
+
+DOCUMENTS
+  docs/control-summary.txt     short summary of the control methods (this pair)
+  docs/control-systems.md      full detail: every gain, limit and threshold
+  AGENT_HANDOFF.md             state and next steps for the next work session
