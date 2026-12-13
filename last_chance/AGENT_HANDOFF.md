@@ -2,7 +2,15 @@
 
 Short state for the next agent session. Update in place. Long human doc: `HANDOFF.md`.
 
-## Branch `course-script` (state at end of 2026-11-24)
+## Branch `course-script` (state at end of 2026-12-13)
+
+- Last commit 21902dd. `docs/control-systems.md` is the per-stage control-systems write-up for the course report (bullets, final controllers only). Keep it in sync with any constant change.
+- Last logged runs: `auto_sessions/20261213T175127Z`, 5 full runs on the firmware before 21902dd's last fixes. User: almost perfect. Stage 1 slight right drift; Stage 3 good (corner fix worked); Stage 4 ended too early (all at exactly 10.0 s, the min), twice already climbing the next slope; Stage 5 started left after long timed back pivots (aim-relative drive then holds the wrong aim and bows in); run 4 timed out 49 cm short (15 s limit, started 133 cm out).
+- Built and uploaded? NO: 21902dd compiled, but the upload was blocked by the user's open drive tool. Its last fixes are not on the robot and not run: Stage 4 end at 12.5 s + flat < 5 deg for 2 s + IMU check tilt < 3.5 deg at the hand-over; Stage 5 back pivot continues while LDR sum < 92% of peak (max +0.5 s), time limit 25 s; Stage 1 bias -9.
+- Stage 4 nose-up climbs pivot in place (steer 25, speed 0), user's "ballerina" request; ran well in the 5 evening runs.
+- Upload trap: opening COM7 resets the Mega; after the post-upload settle, any reset starts the course in 3 s unless a PC line arrives. A hung avrdude sends nothing, so the robot drove off twice during failed uploads. Upload only with the drive tool closed and the robot lifted; cap the upload wait and kill only your own avrdude.
+
+## Older notes for `course-script` (2026-11-24, partly superseded above)
 
 - Scripted logic for the fixed course; every number and its evidence is in `src/CourseScript.h`. Stages: `EntryStages` (1-2, with `FunnelHeading`), `WallStage` (3), `WadiStage` (4), `LightStage` + `LightSweep` (5), `LightRef` (light bearing for 4-5). `StageManager.cpp`: hand-overs, front stop, recovery. Course sessions of 2026-11-24 are in `auto_sessions/20261124T1*` (gitignored; the older 11-01..11-10 session folders were lost before this day).
 - The user tests by voice notes and wants no analysis until "final note" (memory). Upload `auto_drive`, run `manual_drive.py auto`, then read `serial.log` (stage text lines) and `samples.csv`.
@@ -64,13 +72,13 @@ Short state for the next agent session. Update in place. Long human doc: `HANDOF
 
 ## Next
 
-0. On `course-script`: upload and run the ninth-session fixes (reverse-free Stage 3 front-right guard, 200 ms funnel exit, 7 deg bank threshold and flat tolerance in Stage 4, Stage 5 trim 0 / gain 55). Watch Stage 3 first: if it still hesitates, compare with `auto-drive` before 0007fa1 (no recovery) as the user suggested, and consider dropping Stage 3 recovery entirely.
-1. Ask the user which way the wadi bends at its second bank (head-on climbs need a fixed turn direction there).
+0. On `course-script`: upload 21902dd (drive tool closed) and run key 1. Check the Stage 4 hand-over tilt and time, the Stage 5 back pivot ("brightest ... back" line, then the first L/R after aiming), and Stage 1 drift.
+1. Open, user accepts for now: Stage 2 does not really centre. Confirm with the user that the first wadi bank is always the right one (the first head-on climb assumes it).
 2. Keep a final cable-free check: reset start, double-reset cancel, LED stage blinks.
 
 ## Untested on hardware
 
-On `course-script`: everything after c28fba0 (the ninth-session fixes). On `auto-drive`: the tenth change.
+On `course-script`: the last fixes in 21902dd (listed at the top). On `auto-drive`: the tenth change.
 
 ## Traps
 
