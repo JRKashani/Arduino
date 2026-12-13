@@ -6,7 +6,8 @@ Short state for the next agent session. Update in place. Long human doc: `HANDOF
 
 - Last commit 21902dd. `docs/control-systems.md` is the per-stage control-systems write-up for the course report (bullets, final controllers only). Keep it in sync with any constant change.
 - Last logged runs: `auto_sessions/20261213T175127Z`, 5 full runs on the firmware before 21902dd's last fixes. User: almost perfect. Stage 1 slight right drift; Stage 3 good (corner fix worked); Stage 4 ended too early (all at exactly 10.0 s, the min), twice already climbing the next slope; Stage 5 started left after long timed back pivots (aim-relative drive then holds the wrong aim and bows in); run 4 timed out 49 cm short (15 s limit, started 133 cm out).
-- Built and uploaded? NO: 21902dd compiled, but the upload was blocked by the user's open drive tool. Its last fixes are not on the robot and not run: Stage 4 end at 12.5 s + flat < 5 deg for 2 s + IMU check tilt < 3.5 deg at the hand-over; Stage 5 back pivot continues while LDR sum < 92% of peak (max +0.5 s), time limit 25 s; Stage 1 bias -9.
+- 21902dd (Stage 4 end at 12.5 s + IMU flat check at the hand-over, Stage 5 back-pivot check, 25 s limit) ran in `20261213T181947Z` (4 runs) and `20261213T182858Z` (1 run). User: run 1 worst (a 6.7 s pivot on the right bank, out the wrong side), runs 2-5 almost perfect. Stage 5 scan found the light at its far left edge in 4 of 5 runs: Stage 4 steered on the flat to bearing 0, but light-ahead reads about -0.8.
+- Uploaded, not yet run (commit after 21902dd): pivot capped at 3.5 s then drive on; Stage 4 light steering on bearing + 0.8; Stage 5 scan left 4.6 s (was 3.6), trim -2; Stage 1 bias -8. The user planned one tethered run, then 2 untethered.
 - Stage 4 nose-up climbs pivot in place (steer 25, speed 0), user's "ballerina" request; ran well in the 5 evening runs.
 - Upload trap: opening COM7 resets the Mega; after the post-upload settle, any reset starts the course in 3 s unless a PC line arrives. A hung avrdude sends nothing, so the robot drove off twice during failed uploads. Upload only with the drive tool closed and the robot lifted; cap the upload wait and kill only your own avrdude.
 
@@ -72,13 +73,13 @@ Short state for the next agent session. Update in place. Long human doc: `HANDOF
 
 ## Next
 
-0. On `course-script`: upload 21902dd (drive tool closed) and run key 1. Check the Stage 4 hand-over tilt and time, the Stage 5 back pivot ("brightest ... back" line, then the first L/R after aiming), and Stage 1 drift.
+0. On `course-script`: run the uploaded build with key 1. Check where the Stage 5 scan finds the brightest ("brightest ... at N ms of the scan": mid-scan is good, 4600 = still the left edge), pivot durations in Stage 4, and Stage 1 drift.
 1. Open, user accepts for now: Stage 2 does not really centre. Confirm with the user that the first wadi bank is always the right one (the first head-on climb assumes it).
 2. Keep a final cable-free check: reset start, double-reset cancel, LED stage blinks.
 
 ## Untested on hardware
 
-On `course-script`: the last fixes in 21902dd (listed at the top). On `auto-drive`: the tenth change.
+On `course-script`: the newest commit's fixes (listed at the top). On `auto-drive`: the tenth change.
 
 ## Traps
 

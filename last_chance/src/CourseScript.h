@@ -19,7 +19,7 @@
 // Stage 1 still drifted slightly right in all 5 evening runs (user: no more than
 // about 5% more); trim 3 drifted left, so the finer wheel bias moves instead:
 // +1 bias is about a quarter of a trim step.
-const int STAGE1_BIAS = MOTION_STRAIGHT_BIAS + 1;
+const int STAGE1_BIAS = MOTION_STRAIGHT_BIAS + 2; // +1 still drifted right (user, evening runs)
 const int FUNNEL_PWM = 50;
 const int FUNNEL_STEER_TRIM = STAGE1_STEER_TRIM;
 const float FUNNEL_KP = 0.5f;                 // steer per cm of L - R, with a wall within FUNNEL_NEAR_CM
@@ -141,6 +141,12 @@ const int WADI_FIRST_CLIMB_LEFT_STEER = 10;
 // Untethered runs, 2026-12-13 (user): both runs climbed a bank and turned back too
 // gently. Climbing (pitch past WADI_CLIMB_PITCH_DEG) now pivots in place.
 const int WADI_PIVOT_STEER = 25;              // speed 0: wheels opposite; the sweep pivots at 20 on the flat
+// 2026-12-13 evening: good pivots took 0.8-4.1 s; one spun 6.7 s with the nose
+// still up and left the wadi out the wrong side (user).
+const unsigned long WADI_PIVOT_MAX_MS = 3500UL; // then it drives on, turning, until the climb ends
+// Same runs: on the flat it steered to bearing 0 (-0.8..-2.1 read "light right"),
+// and the Stage 5 scan then found the light at its far left edge in 4 of 5 runs.
+const float WADI_LIGHT_AHEAD_BEARING = -0.8f; // the bearing with the light straight ahead (Stage 5 note)
 // Once the time ran out on a slope and the Stage 5 sweep started inclined (user).
 const unsigned long WADI_FLAT_GRACE_MS = 5000UL; // time up: wait this long more for flat
 // The light bearing (LightRef): each LDR's darkest reading since Stage 3 is room light.
@@ -159,11 +165,13 @@ const int LIGHT_REF_MIN_EXCESS = 40;          // light above room light, both LD
 // room light). Now a sweep aims it at the brightest direction (sum of both), and
 // the ratio read there is "ahead".
 const int LIGHT5_SWEEP_STEER = 20;            // pivot, about 2.2 s per 90 deg
-const unsigned long LIGHT5_SWEEP_HALF_MS = 1800UL; // wider: twice the brightest was the scan's end
+const unsigned long LIGHT5_SWEEP_HALF_MS = 1800UL; // the first pivot right
+// 2026-12-13 evening: the brightest was at the scan's left end in 4 of 5 runs.
+const unsigned long LIGHT5_SCAN_MS = 4600UL;  // scan left: 1 s (about 40 deg) past straight-back-left of 3.6 s
 const float LIGHT5_LDR_GAIN = 55.0f;          // steer per unit of light bearing; 40 corrected too late
 const int LIGHT5_LDR_MAX_STEER = 25;
 const int LIGHT5_PWM = 45;                    // about 11 cm/s
-const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM - 3; // 2, 1 and 0 still ended left of the light (0: 2026-12-13, twice)
+const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM - 4; // 2, 1, 0 and -1 still ended left of the light (-1: hit it with the right corner)
 // Untethered runs, 2026-12-13: both ended left of the light (user: weight the right LDR more).
 const float LIGHT5_RIGHT_WEIGHT = 1.4f;       // gain on the right-hand side of the bearing error
 const unsigned long LIGHT5_SCAN_LAG_MS = 150UL; // extra back pivot, about 6 deg right

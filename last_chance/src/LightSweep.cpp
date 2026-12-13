@@ -32,9 +32,9 @@ void scanSample(const SensorData &d, unsigned long elapsed) {
 // The last sample can land past the scan time: an unsigned back time of
 // -8 ms spun it for ever (2026-11-24).
 void endScan(unsigned long now) {
-  bestAtMs = min(bestAtMs, 2UL * LIGHT5_SWEEP_HALF_MS);
+  bestAtMs = min(bestAtMs, LIGHT5_SCAN_MS);
   // The scan turns left and the LDRs lag, so the peak is logged late: back further right.
-  backMs = 2UL * LIGHT5_SWEEP_HALF_MS - bestAtMs + LIGHT5_SCAN_LAG_MS;
+  backMs = LIGHT5_SCAN_MS - bestAtMs + LIGHT5_SCAN_LAG_MS;
   Serial.print(F("LIGHT5 brightest ")); Serial.print(bestSum);
   Serial.print(F(" at ")); Serial.print(bestAtMs);
   Serial.print(F("ms of the scan, back ")); Serial.print(backMs); Serial.println(F("ms"));
@@ -63,7 +63,7 @@ bool runLightSweep(const SensorData &d, unsigned long now) {
       return false;
     case Phase::Scan:
       scanSample(d, elapsed);
-      if (!pivotFor(elapsed, 2UL * LIGHT5_SWEEP_HALF_MS, LIGHT5_SWEEP_STEER)) endScan(now);
+      if (!pivotFor(elapsed, LIGHT5_SCAN_MS, LIGHT5_SWEEP_STEER)) endScan(now);
       return false;
     case Phase::Back:
       if (!pivotFor(elapsed, backLimitMs(d, elapsed), -LIGHT5_SWEEP_STEER)) { stopMotion(); enter(Phase::Done, now); }

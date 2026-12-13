@@ -6,7 +6,7 @@ Final controllers on branch `course-script`. Numbers come from `src/CourseScript
 
 - **Plant:** differential-drive robot. Command = (speed PWM, steer). Positive steer = left.
 - **Wheel balance:** a constant motor-balance bias scales the right wheel against the left. It is feed-forward that cancels the motor mismatch.
-  - −10 in Stages 2 and 5 (straight-drive bias), −9 in Stage 1.
+  - −10 in Stages 2 and 5 (straight-drive bias), −8 in Stage 1.
   - −8 in Stages 3 and 4.
 - **Top level:** a finite state machine over Stages 1-5 (`src/StageManager.cpp`). Each stage runs its own controller every loop and returns the next stage when its exit event occurs.
 - **Hand-overs are event-driven**, with a timeout as a fallback:
@@ -34,7 +34,7 @@ Final controllers on branch `course-script`. Numbers come from `src/CourseScript
 
 ## Stage 1 – Open area: open-loop drive
 
-- **Open-loop control.** Constant PWM 60, a constant steer trim of +2 and a wheel-balance bias of −9: feed-forward that cancels the measured drift to the right. The bias is the fine knob, about a quarter of a trim step.
+- **Open-loop control.** Constant PWM 60, a constant steer trim of +2 and a wheel-balance bias of −8: feed-forward that cancels the measured drift to the right. The bias is the fine knob, about a quarter of a trim step per unit.
 - No heading feedback; the operator aims the robot at the funnel.
 - **Exit events (instant):**
   - Both side walls are seen with L + R ≤ 85 cm, or
@@ -103,11 +103,12 @@ Final controllers on branch `course-script`. Numbers come from `src/CourseScript
   - **On a bank (|roll| ≥ 7°):** steer = sign(roll) × (11 − 1.5 × pitch), limited to ±15.
     - The 11 is a constant drift downhill.
     - The pitch term acts as heading feedback: nose up (still climbing) turns more downhill; nose down (coming off the bank) turns back, so the robot leaves the bank lined up with the wadi.
-  - **Head-on climb (|pitch| ≥ 8°, |roll| < 4°):** P control toward the light (gain 20 on the light bearing, limited to ±15), or full steer to the low side if the light is too weak.
+  - **Head-on climb (|pitch| ≥ 8°, |roll| < 4°):** P control toward the light (gain 20 on the light-bearing error, limited to ±15), or full steer to the low side if the light is too weak.
     - Before any bank has been met, at least 10 to the left: the first bank is always the right one.
   - **Climb with roll (|pitch| ≥ 8°, |roll| ≥ 4°):** the same bank rule.
-  - **Pivot on a nose-up climb (pitch ≤ −8°):** whichever rule applies only picks the direction. The robot stops driving forward and pivots in place (wheels opposite, steer 25) until the nose comes down. This is a bang-bang turn: driving on while turning was too gentle to get off the bank.
+  - **Pivot on a nose-up climb (pitch ≤ −8°):** whichever rule applies only picks the direction. The robot stops driving forward and pivots in place (wheels opposite, steer 25) until the nose comes down, for at most 3.5 s; then it drives on, turning, until the climb ends (one pivot spun 6.7 s on a slope and left the wrong way). This is a bang-bang turn: driving on while turning was too gentle to get off the bank.
   - **Flat or mild tilt:** P control toward the light (gain 6, limited to ±8).
+    - Light-bearing error = b − (−0.8): with the light straight ahead the bearing reads about −0.8 (the right LDR is stronger). Steering to 0 left Stage 4 aimed right of the light.
     - In the dark: a timed unwind. On banks and climbs the controller stores 0.5 × ∫ steer dt (capped at ±30 steer·s). On the flat it steers 14 the opposite way until that is used up.
     - Usable light clears the stored turn.
 - **Exit:** at least 12.5 s after the first slope (tilt ≥ 6°, or 6 s with none), 2 s with tilt < 5°, and an IMU check at the hand-over itself: tilt < 3.5° at that moment. Or 25 s after the first slope, with the same IMU check (up to 5 s more to get flat). So the Stage 5 scan never starts on a slope.
@@ -115,14 +116,14 @@ Final controllers on branch `course-script`. Numbers come from `src/CourseScript
 ## Stage 5 – Light: scan, then P control on light bearing
 
 - **Search (open loop, one-shot scan and pick the maximum):**
-  - Pivot right 1.8 s, then scan left 3.6 s while recording when the raw LDR sum (L + R) peaks.
+  - Pivot right 1.8 s, then scan left 4.6 s (ending about 115° left of the start heading) while recording when the raw LDR sum (L + R) peaks.
   - Pivot back for the time the scan ran past the peak, plus 0.15 s (about 6°) for LDR lag: the peak is logged late while turning left. Angles are by time.
   - Feedback check at the end: if the LDR sum is still under 92% of the peak, it keeps pivoting (at most 0.5 s more) until it gets there. Long timed pivots stopped short of the light.
 - **Light bearing:** b = ln((L − Lmin + 10) / (R − Rmin + 10)).
   - Lmin and Rmin are each LDR's darkest reading since the start of Stage 3 (the room light). Subtracting them cancels the unmatched sensors.
   - Low-pass filtered (α = 0.3).
 - **P controller:** error = b − b_aim; the bearing read right after the scan counts as "straight ahead".
-  - Gain 55, limited to ±25, steer trim −1 (plus the −10 wheel-balance bias). PWM 45.
+  - Gain 55, limited to ±25, steer trim −2 (plus the −10 wheel-balance bias). PWM 45.
   - Asymmetric gain: × 1.4 when the light is to the right (the right LDR weighs more), because the runs kept ending left of the light.
   - Used only when (L − Lmin) + (R − Rmin) ≥ 40 counts. Otherwise it drives straight with the trim.
 - **Override rule:** front-right ≤ 25 cm, and either the front is lost or front-right is at least 20 cm closer than the front → something off to the right: steer left 10.

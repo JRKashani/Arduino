@@ -20,6 +20,8 @@ bool mouthTurn = false;
 bool bankSeen = false;      // a bank (roll) met: head-on climbs no longer default left
 float bankTurn = 0.0f;      // steer x s turned on the banks, not yet undone
 unsigned long steerMs = 0;
+unsigned long pivotStartMs = 0; // 0 = not in a nose-up climb
+bool pivoting = false;
 
 // Bumps swing the angles by several degrees; a slope holds them.
 void updateRoll(unsigned long now) {
@@ -80,10 +82,14 @@ int timedUnwind(float dt) {
 // Climbing one (steep pitch) turns at full steer, whatever the roll.
 // Head-on, with little roll: toward the light (user), else to the low side.
 // The first bank is the right one (downhill left), so before any bank it turns left.
+// The light straight ahead reads about -0.8 (the right LDR is stronger), so 0
+// is to the left of the light: steering to 0 ended Stage 4 aimed right of it.
+float lightAheadError() { return lightBearing() - WADI_LIGHT_AHEAD_BEARING; }
+
 int headOnSteer() {
   int steer = rollFiltDeg > 0.0f ? WADI_MAX_STEER : -WADI_MAX_STEER;
   if (lightRefUsable())
-    steer = constrain((int)lround(WADI_CLIMB_LIGHT_GAIN * lightBearing()), -WADI_MAX_STEER, WADI_MAX_STEER);
+    steer = constrain((int)lround(WADI_CLIMB_LIGHT_GAIN * lightAheadError()), -WADI_MAX_STEER, WADI_MAX_STEER);
   return bankSeen ? steer : max(steer, WADI_FIRST_CLIMB_LEFT_STEER);
 }
 
@@ -105,7 +111,7 @@ int rollSteer(bool climbing) {
 int unwindSteer(float dt) {
   if (!lightRefUsable()) return timedUnwind(dt);
   bankTurn = 0.0f;
-  return constrain((int)lround(WADI_LIGHT_GAIN * lightBearing()), -WADI_LIGHT_MAX_STEER, WADI_LIGHT_MAX_STEER);
+  return constrain((int)lround(WADI_LIGHT_GAIN * lightAheadError()), -WADI_LIGHT_MAX_STEER, WADI_LIGHT_MAX_STEER);
 }
 
 bool climbing() { return fabs(pitchFiltDeg) >= WADI_CLIMB_PITCH_DEG; }
@@ -113,6 +119,14 @@ bool noseUpClimb() { return pitchFiltDeg <= -WADI_CLIMB_PITCH_DEG; } // negative
 
 // Climbing a bank (user, untethered runs): turning while driving on was too
 // gentle, so it pivots in place, wheels opposite, until the nose is down.
+// One pivot is capped: on a slope it can spin with the nose still up (6.7 s,
+// out the wrong side); after the cap it drives on until the climb ends.
+bool pivotDue(unsigned long now) {
+  if (!noseUpClimb()) { pivotStartMs = 0; return false; }
+  if (pivotStartMs == 0) pivotStartMs = now;
+  return now - pivotStartMs < WADI_PIVOT_MAX_MS;
+}
+
 int pivotSteer(int steer) {
   if (steer == 0) steer = rollFiltDeg >= 0.0f ? 1 : -1; // downhill
   return steer > 0 ? WADI_PIVOT_STEER : -WADI_PIVOT_STEER;
@@ -124,15 +138,16 @@ int bankSteer(unsigned long now) {
   const bool climb = climbing();
   if (!climb && fabs(rollFiltDeg) < WADI_BANK_ROLL_DEG) return unwindSteer(dt);
   int steer = rollSteer(climb);
-  if (noseUpClimb()) steer = pivotSteer(steer);
+  if (pivoting) steer = pivotSteer(steer);
   if (fabs(rollFiltDeg) >= WADI_BANK_ROLL_DEG) bankSeen = true;
   bankTurn = constrain(bankTurn + steer * dt * WADI_UNWIND_FRACTION, -WADI_TURN_MAX, WADI_TURN_MAX);
   return steer;
 }
 
 void steerOnRoll(unsigned long now) {
+  pivoting = pivotDue(now);
   const int steer = bankSteer(now);
-  driveContinuous(noseUpClimb() ? 0 : WADI_SPEED, steer);
+  driveContinuous(pivoting ? 0 : WADI_SPEED, steer);
   STAGE_LOG(
     Serial.print(F("WADI4 roll=")); Serial.print(rollFiltDeg, 1);
     Serial.print(F(" pitch=")); Serial.print(pitchFiltDeg, 1);
@@ -163,6 +178,8 @@ void startWadi(unsigned long now, bool atWallEnd) {
   mouthTurn = atWallEnd;
   bankSeen = false;
   bankTurn = 0.0f;
+  pivotStartMs = 0;
+  pivoting = false;
 }
 
 bool runWadi(unsigned long now) {
