@@ -17,8 +17,9 @@ float aimBearing = 0.0f;    // the bearing when the sweep aimed it: straight ahe
 int lightSteer() {
   if (!lightRefUsable()) return LIGHT5_STEER_TRIM;
   const float err = lightBearing() - aimBearing;
+  const float gain = err < 0.0f ? LIGHT5_LDR_GAIN * LIGHT5_RIGHT_WEIGHT : LIGHT5_LDR_GAIN; // right LDR brighter: turn right harder
   return LIGHT5_STEER_TRIM +
-         constrain((int)lround(LIGHT5_LDR_GAIN * err), -LIGHT5_LDR_MAX_STEER, LIGHT5_LDR_MAX_STEER);
+         constrain((int)lround(gain * err), -LIGHT5_LDR_MAX_STEER, LIGHT5_LDR_MAX_STEER);
 }
 
 // The target's face reads on both front sensors as it closes. Front-right far

@@ -67,7 +67,10 @@ int funnelSteer(const SensorData &d) {
   if (diagWithin(d, FUNNEL_DIAG_CM)) return FUNNEL_DIAG_STEER;
   const float offset = funnelOffsetCm();
   const bool near = funnelNearestCm() < FUNNEL_NEAR_CM;
-  const float far = constrain(FUNNEL_KP_FAR * offset, -(float)FUNNEL_FAR_MAX_STEER, (float)FUNNEL_FAR_MAX_STEER);
+  // Angled at a wall, that laser glances off and gets no return: not open space.
+  const bool bothSeen = d.leftWallValid && d.rightWallValid;
+  const float far = bothSeen
+      ? constrain(FUNNEL_KP_FAR * offset, -(float)FUNNEL_FAR_MAX_STEER, (float)FUNNEL_FAR_MAX_STEER) : 0.0f;
   const float p = fabs(offset) <= FUNNEL_DEADBAND_CM ? 0.0f : (near ? FUNNEL_KP * offset : far);
   return FUNNEL_STEER_TRIM +
          constrain((int)lround(p + FUNNEL_KD * turnRateCmS()), -FUNNEL_MAX_STEER, FUNNEL_MAX_STEER);
@@ -102,7 +105,7 @@ uint8_t runApproach(const SensorData &d, unsigned long now) {
     Serial.println(F("ENTRY no funnel in time -> STOP"));
     return STAGE_NONE;
   }
-  driveContinuous(STAGE1_APPROACH_PWM, STAGE1_STEER_TRIM, MOTION_STRAIGHT_BIAS);
+  driveContinuous(STAGE1_APPROACH_PWM, STAGE1_STEER_TRIM, STAGE1_BIAS);
   return STAGE_OPEN;
 }
 

@@ -78,6 +78,14 @@ int cornerSteer(const SensorData &d) {
   return max(front, diag);
 }
 
+// The nose swings along the corner wall and loses its echo while the
+// front-right still sees that wall close: the corner is not passed yet, so the
+// PD must not steer back into it. Holding the full corner turn here instead
+// over-turned it (user, 2026-12-13 untethered): it then drifted off the wall.
+bool cornerWallBeside(const SensorData &d) {
+  return !d.frontValid && d.rightDiagValid && d.rightDiagCm <= WALL_CORNER_DIAG_HOLD_CM;
+}
+
 // A clear front (valid and far) ends the turn at once; a dropout does not.
 int heldCorner(const SensorData &d, int corner, unsigned long now) {
   if (corner > 0) { cornerHeld = corner; cornerSeenMs = now; return corner; }
@@ -180,7 +188,7 @@ void followWall(const SensorData &d, int corner, unsigned long now) {
   const bool holding = resumed && now - resumedMs < WALL_RESUME_NO_RIGHT_MS;
   updateIntegral(d, errorMm, corner == 0 && !holding, now);
   int pd = pdSteer(errorMm, now) + (int)lround(iSteer);
-  if (holding) pd = max(pd, 0);
+  if (holding || cornerWallBeside(d)) pd = max(pd, 0); // angled at a wall: never toward it
   const bool fallingAway = armed && errorMm >= WALL_ARMED_ERR_CAP_MM;
   if (fallingAway) pd = max(pd, -WALL_ARMED_MAX_IN_STEER); // past the wall end, not round it
   const int away = max(corner, diagGuard(d));

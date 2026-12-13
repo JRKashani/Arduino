@@ -16,6 +16,10 @@
 // past the exit (12 full manual runs, 2026-11-01 and 11-10).
 // 2026-11-24 auto runs: P 0.3 with max 8 let it drive into the left wall in 4
 // of 7 runs; L - R was already falling 5-13 cm/s, so the rate (heading) steers too.
+// Stage 1 still drifted slightly right in all 5 evening runs (user: no more than
+// about 5% more); trim 3 drifted left, so the finer wheel bias moves instead:
+// +1 bias is about a quarter of a trim step.
+const int STAGE1_BIAS = MOTION_STRAIGHT_BIAS + 1;
 const int FUNNEL_PWM = 50;
 const int FUNNEL_STEER_TRIM = STAGE1_STEER_TRIM;
 const float FUNNEL_KP = 0.5f;                 // steer per cm of L - R, with a wall within FUNNEL_NEAR_CM
@@ -28,6 +32,9 @@ const unsigned long FUNNEL_RATE_INTERVAL_MS = 150UL;
 const float FUNNEL_RATE_ALPHA = 0.4f;         // low-pass per rate step
 const float FUNNEL_RATE_MAX_CMS = 30.0f;      // one glancing reading cannot spin it
 const float FUNNEL_RECOVERY_RATE_CMS = 2.0f;  // recovery turns away from the side it was closing on
+// 2026-12-13 run 1: the nose came to 9-11 cm of the left wall, readings flickered
+// across the 20 cm line, the 0.2 s confirmation never held: no reverse, a hit.
+const float FUNNEL_FRONT_STOP_CM = 25.0f;     // from center, about 15 from the nose
 // Fourth session: aimed at the exit, the narrowing alone (R 36 -> 23 with L capped)
 // steered it +16 into the left wall. The operator's aim holds unless a wall is near
 // or the robot really turns: narrowing changes L - R by up to about 6 cm/s.
@@ -56,6 +63,12 @@ const unsigned long WALL_MAX_MS = 25000UL;    // no wall end by then: head for t
 // 2026-11-24: at the inner corner the front echo came and went; in each gap the
 // PD steered -20 to -25 back into the corner, three recoveries, stop.
 const unsigned long WALL_CORNER_HOLD_MS = 800UL; // keep the corner turn through front dropouts
+// 2026-12-13: in all 4 corner passes the front echo dropped out, the hold ran
+// out with front-right still at 14-16 cm, and the PD (R swept out to 24-27)
+// steered -12..-15 back into the corner: front-right 3.5-5, two hits.
+// Holding the full corner turn then over-turned it (untethered runs): now it only
+// stops the PD from steering toward the wall; the diagonal guard steers away.
+const float WALL_CORNER_DIAG_HOLD_CM = 20.0f; // front lost and front-right this close: still in the corner
 // User, same runs: straight after each reverse it turned right, into the wall
 // (R 29-30 for a 15 cm target gave -18 to -24).
 const unsigned long WALL_RESUME_NO_RIGHT_MS = 1500UL; // after a recovery: straight or left only
@@ -87,7 +100,9 @@ const int WADI_SPEED = 50;
 const int WADI_MOUTH_STEER = -10;             // about 30 deg right over the mouth time
 const unsigned long WADI_MOUTH_MS = 1500UL;
 const unsigned long WADI_FIND_MAX_MS = 6000UL; // no slope by then: steer on roll anyway
-const unsigned long WADI_MIN_MS = 10000UL;    // from the first slope, before flat can end it
+// 2026-12-13 evening, 5 runs: every one ended at exactly 10.0 s (user: too early),
+// twice with the tilt already rising onto the next slope (roll 5, pitch -5).
+const unsigned long WADI_MIN_MS = 12500UL;    // from the first slope, before flat can end it
 const unsigned long WADI_FLAT_END_MS = 2000UL;
 const unsigned long WADI_MAX_MS = 25000UL;    // from the first slope, then Stage 5 anyway
 // User rule: on a bank it steers off it; back on the flat it steers back the other
@@ -109,14 +124,25 @@ const int WADI_LIGHT_MAX_STEER = 8;           // gentle: 14 helped it zigzag acr
 // On a bank the pitch is the heading against the slope (negative = nose up). Roll
 // alone kept full steer while it ran along the bank (pitch 0, roll 13) and turned
 // it 120-150 deg, then across the flat to the other bank (sixth session).
-const float WADI_DOWNHILL_STEER = 8.0f;       // along the bank: drift down; 4 stayed on the bank
+// 2026-12-13: at roll 12-13, nose level, 8 gave steer 4-8 and it ran along the bank for 8 s.
+const float WADI_DOWNHILL_STEER = 11.0f;      // along the bank: drift down; 4 and 8 stayed on the bank
 const float WADI_PITCH_GAIN = 1.5f;           // per degree: nose up turns away, nose down turns back
 // Ninth session: roll +5..+6 with pitch 0 for 12 s (a mild tilt, not a bank) kept
 // the bank steering at +8..+11: a full circle, and never flat enough to end.
 const float WADI_BANK_ROLL_DEG = 7.0f;        // less roll (and not climbing) counts as flat
-const float WADI_FLAT_TILT_DEG = 7.0f;        // tilt under this counts as flat for the end
+const float WADI_FLAT_TILT_DEG = 5.0f;        // tilt under this counts as flat for the end; 7 let 5-deg slopes count
+const float WADI_HANDOVER_TILT_DEG = 3.5f;    // IMU check at the hand-over itself: Stage 5 starts only this flat
 const float WADI_CLIMB_LIGHT_GAIN = 20.0f;    // climbing with little roll: toward the light
 const float WADI_CLIMB_ROLL_DEG = 4.0f;       // climbing with more roll: full steer to the low side
+// 2026-12-13: all 3 wadi entries met the right bank first (roll then went +7..+13).
+// Met head-on (pitch -14, roll 0) the light was ahead (bearing -0.1, steer -2) and
+// it drove straight up. Before any bank, a head-on climb turns left at least this.
+const int WADI_FIRST_CLIMB_LEFT_STEER = 10;
+// Untethered runs, 2026-12-13 (user): both runs climbed a bank and turned back too
+// gently. Climbing (pitch past WADI_CLIMB_PITCH_DEG) now pivots in place.
+const int WADI_PIVOT_STEER = 25;              // speed 0: wheels opposite; the sweep pivots at 20 on the flat
+// Once the time ran out on a slope and the Stage 5 sweep started inclined (user).
+const unsigned long WADI_FLAT_GRACE_MS = 5000UL; // time up: wait this long more for flat
 // The light bearing (LightRef): each LDR's darkest reading since Stage 3 is room light.
 const float LIGHT_REF_SOFT = 10.0f;           // added to both, so near-dark readings stay calm
 const float LIGHT_REF_ALPHA = 0.3f;           // low-pass per sample
@@ -137,13 +163,21 @@ const unsigned long LIGHT5_SWEEP_HALF_MS = 1800UL; // wider: twice the brightest
 const float LIGHT5_LDR_GAIN = 55.0f;          // steer per unit of light bearing; 40 corrected too late
 const int LIGHT5_LDR_MAX_STEER = 25;
 const int LIGHT5_PWM = 45;                    // about 11 cm/s
-const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM - 2; // 2 and 1 still ended left of the light
+const int LIGHT5_STEER_TRIM = STAGE1_STEER_TRIM - 3; // 2, 1 and 0 still ended left of the light (0: 2026-12-13, twice)
+// Untethered runs, 2026-12-13: both ended left of the light (user: weight the right LDR more).
+const float LIGHT5_RIGHT_WEIGHT = 1.4f;       // gain on the right-hand side of the bearing error
+const unsigned long LIGHT5_SCAN_LAG_MS = 150UL; // extra back pivot, about 6 deg right
 const float LIGHT5_STOP_FRONT_CM = LIGHT_STOP_FRONT_CM; // 12 cm from the nose
 const float LIGHT5_SIDE_GAP_CM = 20.0f;       // front-right this far under the front: not the target
 const float LIGHT5_SIDE_CM = 25.0f;           // and this close: steer left past it
 const int LIGHT5_SIDE_STEER = 10;
 const float LIGHT5_CONTACT_CM = 6.0f;         // front-right this close: stop
 const float LIGHT5_CLOSE_CM = 30.0f;          // front seen this close, then lost: at the light
-const unsigned long LIGHT5_MAX_MS = 15000UL;  // about 165 cm
+// 2026-12-13 run 4: started 133 cm out after a bow, timed out 49 cm short (user: 30 cm).
+const unsigned long LIGHT5_MAX_MS = 25000UL;  // about 275 cm; the front stop ends it normally
+// Long back pivots (2.4 s) stopped short: the light read 3x stronger on the right
+// after the aim, so the aim-relative drive held it left (runs 2, 3, 5).
+const float LIGHT5_BACK_PEAK_FRACTION = 0.92f; // back pivot goes on while the sum is under this x the peak
+const unsigned long LIGHT5_BACK_EXTRA_MAX_MS = 500UL; // at most this much more, about 20 deg
 
 #endif  // COURSE_SCRIPT_H

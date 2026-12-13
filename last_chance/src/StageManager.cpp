@@ -64,8 +64,8 @@ bool recoverable() { return current == STAGE_FUNNEL || current == STAGE_WALL; }
 // Stage 1 ends on its own front distance and Stage 2 recovers from it; Stage 5 stops on it.
 bool frontBlocked(const SensorData &d) {
   if (current == STAGE_OPEN || current == STAGE_LIGHT || !d.frontValid) return false;
-  const float cm = current == STAGE_FUNNEL ? frontNearCm(d) : d.frontCm;
-  return cm <= FRONT_EMERGENCY_STOP_CM;
+  if (current == STAGE_FUNNEL) return frontNearCm(d) <= FUNNEL_FRONT_STOP_CM;
+  return d.frontCm <= FRONT_EMERGENCY_STOP_CM;
 }
 
 // Left close turns right. Otherwise left in Stage 3, where the wall is on the
