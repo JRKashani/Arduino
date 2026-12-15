@@ -20,7 +20,7 @@ STAGE CONTROLLERS
                                      cornerSteer, heldCorner, diagGuard (avoidance),
                                      updateArmed, wallEnded (script logic)
   Stage 4    src/WadiStage.cpp       runWadi, bankSteer, slopeSteer, headOnSteer,
-                                     pivotDue (timed 135-deg pivot), unwindSteer, crossed (exit)
+                                     pivotDue/pivotSteer, unwindSteer, crossed (exit)
   Stage 5    src/LightSweep.cpp      the search scan (pivot right, scan left, back to peak)
              src/LightStage.cpp      runLight, lightSteer (P on light bearing), atLight (stop)
   Stage 4-5  src/LightRef.cpp        light bearing = ln(L/R) with room light removed

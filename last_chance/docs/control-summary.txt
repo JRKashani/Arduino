@@ -53,14 +53,13 @@ STAGE 4 - WADI: RULE-BASED CONTROL SWITCHED BY TILT (ACCELEROMETER + LIGHT)
   and pitch (low-pass filtered).
 - On a bank: proportional steer downhill. The pitch term turns harder while
   climbing and turns back when coming off, so it leaves lined up.
-- Climbing nose-up: an open-loop "pivot" (wheels turn in opposite
-  directions) of about 135 degrees toward the downhill side, timed because
-  there is no gyro. Then it drives on with the proportional IMU steering.
+- Climbing nose-up: bang-bang "pivot" (wheels turn in opposite directions)
+  toward the downhill side, at most 3.5 s, then drive on.
 - On flat ground: P control toward the light (light bearing from the two
   LDRs).
 - Ends after the known crossing time when the robot is flat, with a final
   accelerometer check so Stage 5 never starts on a slope.
-- Code: WadiStage.cpp -> bankSteer(), slopeSteer(), pivotDue(),
+- Code: WadiStage.cpp -> bankSteer(), slopeSteer(), pivotSteer(),
   unwindSteer(), crossed(); LightRef.cpp -> light bearing.
 
 STAGE 5 - LIGHT: SEARCH SCAN + P CONTROL ON LIGHT BEARING
@@ -79,5 +78,5 @@ SUMMARY TABLE
   Stage 1  open loop (feed-forward trim)                  side lasers only to detect the exit
   Stage 2  PD on L - R + override                         side lasers, front-right ultrasonic
   Stage 3  PID on right distance + max-selector override  right laser, front + front-right ultrasonic
-  Stage 4  tilt-switched rules, timed 135-deg pivot, P on light   accelerometer, LDRs
+  Stage 4  tilt-switched rules, bang-bang pivot, P on light   accelerometer, LDRs
   Stage 5  open-loop scan, then P on light bearing        LDRs, front ultrasonic for the stop

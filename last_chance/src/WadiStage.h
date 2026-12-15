@@ -8,6 +8,5 @@ void resetWadiTilt();
 bool wadiTiltConfirmed(unsigned long now); // roll or pitch; call each loop while looking for the wadi
 void startWadi(unsigned long now, bool atWallEnd);
 bool runWadi(unsigned long now);           // false when crossed (or out of time): on to Stage 5
-bool wadiPivoting(unsigned long now);      // a timed pivot is running: it does not drive forward
 
 #endif  // WADI_STAGE_H

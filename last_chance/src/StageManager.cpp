@@ -129,9 +129,7 @@ bool holdForFront(const SensorData &d, bool blockedAhead) {
   return emergencyLatched;
 }
 
-// A timed wadi pivot does not drive forward; a stop would cut its angle short.
 bool guardFront(const SensorData &d, unsigned long now) {
-  if (current == STAGE_WADI && wadiPivoting(now)) return false;
   const bool blockedAhead = frontBlocked(d);
   return recoverable() ? handleBlocked(d, blockedAhead, now) : holdForFront(d, blockedAhead);
 }

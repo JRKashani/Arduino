@@ -20,10 +20,8 @@ bool mouthTurn = false;
 bool bankSeen = false;      // a bank (roll) met: head-on climbs no longer default left
 float bankTurn = 0.0f;      // steer x s turned on the banks, not yet undone
 unsigned long steerMs = 0;
-unsigned long pivotStartMs = 0; // 0 = no pivot running
+unsigned long pivotStartMs = 0; // 0 = not in a nose-up climb
 bool pivoting = false;
-bool pivotArmed = true;         // cleared by a pivot, set again once the climb ends
-int pivotDir = 0;               // the pivot's steer, fixed at its start
 
 // Bumps swing the angles by several degrees; a slope holds them.
 void updateRoll(unsigned long now) {
@@ -119,26 +117,19 @@ int unwindSteer(float dt) {
 bool climbing() { return fabs(pitchFiltDeg) >= WADI_CLIMB_PITCH_DEG; }
 bool noseUpClimb() { return pitchFiltDeg <= -WADI_CLIMB_PITCH_DEG; } // negative pitch = nose up
 
+// Climbing a bank (user, untethered runs): turning while driving on was too
+// gentle, so it pivots in place, wheels opposite, until the nose is down.
+// One pivot is capped: on a slope it can spin with the nose still up (6.7 s,
+// out the wrong side); after the cap it drives on until the climb ends.
+bool pivotDue(unsigned long now) {
+  if (!noseUpClimb()) { pivotStartMs = 0; return false; }
+  if (pivotStartMs == 0) pivotStartMs = now;
+  return now - pivotStartMs < WADI_PIVOT_MAX_MS;
+}
+
 int pivotSteer(int steer) {
   if (steer == 0) steer = rollFiltDeg >= 0.0f ? 1 : -1; // downhill
   return steer > 0 ? WADI_PIVOT_STEER : -WADI_PIVOT_STEER;
-}
-
-// Climbing a bank: one committed pivot of about 135 deg (user, 2026-12-15),
-// timed (no gyro), its direction fixed at the start: the roll swings as it
-// turns. Ending on the nose coming down stopped some pivots too soon and let
-// one spin 6.7 s. Then it drives on IMU steering; the next pivot needs the
-// climb to end first, so the same slope cannot start a second one.
-bool pivotDue(unsigned long now) {
-  if (pivotStartMs != 0 && now - pivotStartMs < WADI_PIVOT_MS) return true;
-  pivotStartMs = 0;
-  if (!noseUpClimb()) { pivotArmed = true; return false; }
-  if (!pivotArmed) return false;
-  pivotArmed = false;
-  pivotStartMs = now;
-  pivotDir = pivotSteer(rollSteer(true));
-  Serial.print(F("WADI4 pivot 135 deg ")); Serial.println(pivotDir > 0 ? F("left") : F("right"));
-  return true;
 }
 
 int bankSteer(unsigned long now) {
@@ -146,7 +137,8 @@ int bankSteer(unsigned long now) {
   steerMs = now;
   const bool climb = climbing();
   if (!climb && fabs(rollFiltDeg) < WADI_BANK_ROLL_DEG) return unwindSteer(dt);
-  const int steer = rollSteer(climb);
+  int steer = rollSteer(climb);
+  if (pivoting) steer = pivotSteer(steer);
   if (fabs(rollFiltDeg) >= WADI_BANK_ROLL_DEG) bankSeen = true;
   bankTurn = constrain(bankTurn + steer * dt * WADI_UNWIND_FRACTION, -WADI_TURN_MAX, WADI_TURN_MAX);
   return steer;
@@ -154,8 +146,7 @@ int bankSteer(unsigned long now) {
 
 void steerOnRoll(unsigned long now) {
   pivoting = pivotDue(now);
-  if (pivoting) steerMs = now; // the pivot is not counted as bank turn
-  const int steer = pivoting ? pivotDir : bankSteer(now);
+  const int steer = bankSteer(now);
   driveContinuous(pivoting ? 0 : WADI_SPEED, steer);
   STAGE_LOG(
     Serial.print(F("WADI4 roll=")); Serial.print(rollFiltDeg, 1);
@@ -189,10 +180,7 @@ void startWadi(unsigned long now, bool atWallEnd) {
   bankTurn = 0.0f;
   pivotStartMs = 0;
   pivoting = false;
-  pivotArmed = true;
 }
-
-bool wadiPivoting(unsigned long now) { return pivotStartMs != 0 && now - pivotStartMs < WADI_PIVOT_MS; }
 
 bool runWadi(unsigned long now) {
   updateRoll(now);
