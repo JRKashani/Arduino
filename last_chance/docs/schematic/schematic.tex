@@ -1,0 +1,168 @@
+% Electronic schematic of the course robot. Pins match src/DEFINE.h.
+% Compile with pdflatex (CircuiTikZ). Only this .tex file is kept in git.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{adjustbox}
+\usepackage{circuitikz}
+\pagestyle{empty}
+
+\tikzset{
+  mod/.style={draw, fill=blue!5, line width=0.8pt},
+  pinl/.style={anchor=west, font=\scriptsize},
+  pinr/.style={anchor=east, font=\scriptsize},
+  pinb/.style={anchor=south, font=\scriptsize},
+  pint/.style={anchor=north, font=\scriptsize},
+  ttl/.style={font=\small\bfseries, align=center},
+}
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries Course robot: electronic schematic}\\[1mm]
+  Arduino Mega 2560, pin numbers as in \texttt{src/DEFINE.h}
+\end{center}
+
+\begin{adjustbox}{max width=\textwidth, max totalheight=0.70\textheight, center}
+\begin{circuitikz}[font=\small, line width=0.6pt]
+
+% ---------------------------------------------------------------- Arduino
+\draw[mod, fill=teal!8] (0,1.5) rectangle (5,24.5);
+\node[ttl] at (2.5,13) {Arduino\\Mega 2560};
+\foreach \x/\t in {0.8/VIN, 2/5V, 3.2/3.3V, 4.4/GND}
+  \node[pint] at (\x,24.4) {\t};
+\foreach \y/\t in {18.8/A5, 17/A2, 16/A1, 15/A0, 12/A3, 8.5/A4, 5.5/D8, 4/D9, 2.5/D12}
+  \node[pinl] at (0.1,\y) {\t};
+\foreach \y/\t in {23/D20 SDA, 22/D21 SCL, 21/D22, 17/D24, 15/D43, 14/D42,
+                   12/D51, 11/D50, 8.5/D46, 7.5/D48, 6.5/D44 PWM, 5/D49, 4/D47,
+                   3/D45 PWM}
+  \node[pinr] at (4.9,\y) {\t};
+
+% Power: battery B2 feeds the Arduino; its 5 V and 3.3 V pins feed the sensors.
+\draw (0.8,24.5) -- (0.8,25.6) -- (-1.5,25.6)
+      to[battery1, l_={$B_2$ (Arduino)}] (-1.5,23.4) node[ground]{};
+\draw (2,24.5) -- (2,25.3) node[vcc]{5 V};
+\draw (3.2,24.5) -- (3.2,25.3) node[vcc]{3.3 V};
+\draw (4.4,24.5) -- (4.4,25.4) -- (5.6,25.4) node[ground]{};
+
+% ---------------------------------------------------------------- lasers (I2C)
+\draw[mod] (9,20.5) rectangle (12,23.5);
+\node[ttl, above] at (10.5,23.5) {VL53L0X right laser (0x30)};
+\node[pinl] at (9.05,23) {SDA};
+\node[pinl] at (9.05,22) {SCL};
+\node[pinl] at (9.05,21) {XSHUT};
+\node[pinr] at (11.95,23) {VIN};
+\node[pinr] at (11.95,21) {GND};
+\draw (5,23) -- (9,23);
+\draw (5,22) -- (9,22);
+\draw (5,21) -- (9,21);
+\draw (12,23) -- (12.7,23) node[right, font=\scriptsize]{+5 V};
+\draw (12,21) -- (12.7,21) node[ground]{};
+
+\draw[mod] (9,16.5) rectangle (12,19.5);
+\node[ttl, above] at (10.5,19.5) {VL53L0X left laser (0x31)};
+\node[pinl] at (9.05,19) {SDA};
+\node[pinl] at (9.05,18) {SCL};
+\node[pinl] at (9.05,17) {XSHUT};
+\node[pinr] at (11.95,19) {VIN};
+\node[pinr] at (11.95,17) {GND};
+\draw (7,23) node[circ]{} -- (7,19) -- (9,19);
+\draw (7.6,22) node[circ]{} -- (7.6,18) -- (9,18);
+\draw (5,17) -- (9,17);
+\draw (12,19) -- (12.7,19) node[right, font=\scriptsize]{+5 V};
+\draw (12,17) -- (12.7,17) node[ground]{};
+
+% ---------------------------------------------------------------- ultrasonics
+\draw[mod] (9,13.5) rectangle (12,15.5);
+\node[ttl, above] at (10.5,15.5) {HC-SR04 front};
+\node[pinl] at (9.05,15) {TRIG};
+\node[pinl] at (9.05,14) {ECHO};
+\node[pinr] at (11.95,15) {VCC};
+\node[pinr] at (11.95,14) {GND};
+\draw (5,15) -- (9,15);
+\draw (5,14) -- (9,14);
+\draw (12,15) -- (12.7,15) node[right, font=\scriptsize]{+5 V};
+\draw (12,14) -- (12.7,14) node[ground]{};
+
+\draw[mod] (9,10.5) rectangle (12,12.5);
+\node[ttl, above] at (10.5,12.5) {HC-SR04 front-right (45$^\circ$)};
+\node[pinl] at (9.05,12) {TRIG};
+\node[pinl] at (9.05,11) {ECHO};
+\node[pinr] at (11.95,12) {VCC};
+\node[pinr] at (11.95,11) {GND};
+\draw (5,12) -- (9,12);
+\draw (5,11) -- (9,11);
+\draw (12,12) -- (12.7,12) node[right, font=\scriptsize]{+5 V};
+\draw (12,11) -- (12.7,11) node[ground]{};
+
+% ---------------------------------------------------------------- motor driver
+\draw[mod] (9,2) rectangle (13,9.5);
+\node[ttl, above] at (11,9.5) {Dual H-bridge motor driver};
+\foreach \y/\t in {8.5/IN1, 7.5/IN2, 6.5/ENA (PWM), 5/IN3, 4/IN4, 3/ENB (PWM)}
+  \node[pinl] at (9.05,\y) {\t};
+\foreach \y/\t in {9.0/5 V logic, 8.3/OUT1, 6.5/OUT2, 5/OUT3, 3.2/OUT4}
+  \node[pinr] at (12.95,\y) {\t};
+\node[pinb] at (10,2.05) {VM};
+\node[pinb] at (12,2.05) {GND};
+\draw (5,8.5) -- (9,8.5);
+\draw (5,7.5) -- (9,7.5);
+\draw (5,6.5) -- (9,6.5);
+\draw (5,5) -- (9,5);
+\draw (5,4) -- (9,4);
+\draw (5,3) -- (9,3);
+\draw (13,9.0) -- (13.6,9.0) node[right, font=\scriptsize]{+5 V};
+\draw (13,8.3) -- (14.6,8.3) to[Telmech=M, l=$M_L$] (14.6,6.5) -- (13,6.5);
+\draw (13,5) -- (14.6,5) to[Telmech=M, l=$M_R$] (14.6,3.2) -- (13,3.2);
+\draw (10,2) -- (10,1.2) to[battery1, l_={$B_1$ (motors)}] (10,-1) node[ground]{};
+\draw (12,2) -- (12,1.2) node[ground]{};
+
+% ---------------------------------------------------------------- accelerometer
+\draw[mod] (-7,13.5) rectangle (-4,17.5);
+\node[ttl, above] at (-5.5,17.5) {ADXL335 accelerometer};
+\node[pinr] at (-4.05,17) {X};
+\node[pinr] at (-4.05,16) {Y};
+\node[pinr] at (-4.05,15) {Z};
+\node[pinl] at (-6.95,17) {VCC};
+\node[pinl] at (-6.95,14) {GND};
+\draw (0,17) -- (-4,17);
+\draw (0,16) -- (-4,16);
+\draw (0,15) -- (-4,15);
+\draw (-7,17) -- (-7.7,17) node[left, font=\scriptsize]{+3.3 V};
+\draw (-7,14) -- (-7.7,14) node[ground]{};
+\draw (0,18.8) -- (-2.2,18.8) node[left, font=\scriptsize] {3.3 V rail (reference)};
+
+% ---------------------------------------------------------------- light sensors
+\draw (0,12) -- (-2.5,12) node[circ]{};
+\draw (-2.5,12) to[phR, l_={LDR right}] (-2.5,13.6) node[vcc]{5 V};
+\draw (-2.5,12) to[R, l={10 k$\Omega$}] (-2.5,10.2) node[ground]{};
+\draw (0,8.5) -- (-5,8.5) node[circ]{};
+\draw (-5,8.5) to[phR, l_={LDR left}] (-5,10.3) node[vcc]{5 V};
+\draw (-5,8.5) to[R, l={10 k$\Omega$}] (-5,6.7) node[ground]{};
+
+% ---------------------------------------------------------------- LEDs
+\draw (0,5.5) to[R, l_={220 $\Omega$}] (-2.2,5.5) to[leD, l_={red}] (-4.2,5.5) node[ground]{};
+\draw (0,4) to[R, l_={220 $\Omega$}] (-2.2,4) to[leD, l_={green}] (-4.2,4) node[ground]{};
+\draw (0,2.5) to[R, l_={220 $\Omega$}] (-2.2,2.5) to[leD, l_={white}] (-4.2,2.5) node[ground]{};
+
+\end{circuitikz}
+\end{adjustbox}
+
+\medskip
+\begin{itemize}\small
+  \item All ground symbols are one common ground: both battery negatives, the
+        Arduino and every module. Battery types are not recorded.
+  \item The lasers, ultrasonics and LDR dividers run on the Arduino 5 V pin; the
+        ADXL335 runs on the 3.3 V pin, and A5 reads that rail as the reference
+        for the accelerometer.
+  \item The two VL53L0X share the I$^2$C bus (D20 SDA, D21 SCL). At boot the XSHUT
+        lines wake them one at a time to give them addresses 0x30 (right) and
+        0x31 (left).
+  \item Motor driver: a generic dual H-bridge. Per motor, two direction inputs
+        and one PWM enable; the motor supply comes from $B_1$.
+  \item LDR dividers: LDR from 5 V to the analog pin, 10 k$\Omega$ to ground, so
+        more light gives a higher voltage.
+  \item The on-board LED (D13) also blinks the self-start countdown and the
+        stage number. Crossing lines without a dot are not connected.
+\end{itemize}
+
+\end{document}
