@@ -46,15 +46,15 @@ Final controllers on branch `course-script`. Numbers come from `src/CourseScript
 
 - **Error:** e = L − R from the side lasers. A missing reading or anything over 60 cm counts as 60 cm.
 - **P term:**
-  - Gentle 0.2 steer/cm, limited to ±5, when both walls are far. Only when both lasers have a return: angled at a wall, a laser glances off and reads nothing, which is not open space.
-  - Stronger 0.5 steer/cm once a wall is within 13 cm.
+  - Gentle 0.3 steer/cm, limited to ±7, when both walls are far. Only when both lasers have a return: angled at a wall, a laser glances off and reads nothing, which is not open space.
+  - Stronger 0.8 steer/cm once a wall is within 15 cm.
   - 3 cm deadband.
 - **D term (heading estimate):**
   - Signal: rate of change of L − R, sampled every 150 ms, low-pass filtered (α = 0.4) and clipped to ±30 cm/s.
   - The narrowing funnel alone changes L − R by up to about 6 cm/s, so 6 cm/s is subtracted first (a deadband). Only a real turn gets through.
-  - Gain: 1.0 steer per cm/s.
-- **Output:** limited to ±15, plus the Stage 1 trim of +2. PWM 50.
-- **Override rule:** front-right ≤ 11 cm → steer left 15 (keeps off the wall corner).
+  - Gain: 1.5 steer per cm/s.
+- **Output:** limited to ±22, plus the Stage 1 trim of +2. PWM 50. (Gains were raised after a corner hit the wall with no recovery: the route fixing turns harder.)
+- **Override rule:** front-right ≤ 11 cm → steer left 22 (keeps off the wall corner).
 - **Exit events:**
   - After the funnel has narrowed (L + R ≤ 70): the left laser has had no valid return for 200 ms while the right is valid, or
   - after the funnel has narrowed: front ≤ 40 cm with L + R ≤ 50 (instant), or

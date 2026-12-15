@@ -22,12 +22,15 @@
 const int STAGE1_BIAS = MOTION_STRAIGHT_BIAS + 2; // +1 still drifted right (user, evening runs)
 const int FUNNEL_PWM = 50;
 const int FUNNEL_STEER_TRIM = STAGE1_STEER_TRIM;
-const float FUNNEL_KP = 0.5f;                 // steer per cm of L - R, with a wall within FUNNEL_NEAR_CM
-const float FUNNEL_KP_FAR = 0.2f;             // gentle centring otherwise (user: it must centre)
-const int FUNNEL_FAR_MAX_STEER = 5;
-const float FUNNEL_KD = 1.0f;                 // steer per cm/s of L - R change
+// 2026-12-15, 7 untethered runs (user): once the recovery did not fire and the
+// robot's corner hit the wall; the route fixing outside a recovery must turn
+// harder. Was KP 0.5, KP_FAR 0.2 (max 5), KD 1.0, max 15.
+const float FUNNEL_KP = 0.8f;                 // steer per cm of L - R, with a wall within FUNNEL_NEAR_CM
+const float FUNNEL_KP_FAR = 0.3f;             // gentle centring otherwise (user: it must centre)
+const int FUNNEL_FAR_MAX_STEER = 7;
+const float FUNNEL_KD = 1.5f;                 // steer per cm/s of L - R change
 const float FUNNEL_DEADBAND_CM = 3.0f;        // on the offset only
-const int FUNNEL_MAX_STEER = 15;              // about 30 deg/s
+const int FUNNEL_MAX_STEER = 22;              // about 45 deg/s
 const unsigned long FUNNEL_RATE_INTERVAL_MS = 150UL;
 const float FUNNEL_RATE_ALPHA = 0.4f;         // low-pass per rate step
 const float FUNNEL_RATE_MAX_CMS = 30.0f;      // one glancing reading cannot spin it
@@ -40,11 +43,11 @@ const float FUNNEL_FRONT_STOP_CM = 25.0f;     // from center, about 15 from the 
 // or the robot really turns: narrowing changes L - R by up to about 6 cm/s.
 // Sixth session: at the exit (33-46 cm wide) 20 cm is just centred, so it steered
 // 10-13 for 2 s and left the funnel 30-50 deg off; the walls came no closer than 14.
-const float FUNNEL_NEAR_CM = 13.0f;          // centering only with a wall this close
+const float FUNNEL_NEAR_CM = 15.0f;          // strong centring with a wall this close (13 before 2026-12-15)
 const float FUNNEL_RATE_DEADBAND_CMS = 6.0f;
 const float FUNNEL_SIDE_CAP_CM = 60.0f;       // farther or no return counts as this; 40 hid the left wall at the mouth
 const float FUNNEL_DIAG_CM = 11.0f;           // front-right this close: steer off the wall. Manual runs read 12.5-15 near the exit
-const int FUNNEL_DIAG_STEER = 15;             // left, away from it
+const int FUNNEL_DIAG_STEER = 22;             // left, away from it (15 before 2026-12-15)
 const float FUNNEL_NARROW_CM = 70.0f;         // L + R: the wide mouth is past
 const float FUNNEL_FRONT_END_CM = 40.0f;      // the inner-corner wall ahead: Stage 3 turns there
 const float FUNNEL_EXIT_WIDTH_CM = 50.0f;     // L + R: only at the exit; at 67-72 the front saw a funnel wall
