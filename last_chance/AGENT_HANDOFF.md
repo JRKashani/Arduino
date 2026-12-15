@@ -6,7 +6,8 @@ Short state for the next agent session. Update in place. Long human doc: `HANDOF
 
 - The robot runs the tree of 980b030 (HEAD has the same `src/` and `lib/`: da0c2a4, a 135-degree wadi pivot, was reverted by 987826a and never ran). Pushed to GitHub (`origin`, branch `course-script`). There is no GitLab remote.
 - Documentation work now: `docs/control-systems.md` (full detail), `docs/control-summary.txt` (short), `docs/code-map.txt`, `docs/flowcharts/flowcharts.tex` (9 TikZ flowcharts; keep only the .tex in git, never the PDF/aux files). Any code change must be mirrored in all four.
-- `docs/schematic/schematic.tex`: one-page CircuiTikZ wiring diagram, pins from `src/DEFINE.h`. Assumed, not confirmed: the generic H-bridge has a 5 V logic pin; B1 drives the motors, B2 the Arduino (types unknown); common ground. Change it whenever DEFINE.h pins change. Only the .tex goes in git.
+- `docs/schematic/schematic.tex`: one-page CircuiTikZ wiring diagram, pins from `src/DEFINE.h`. Assumed, not confirmed: B1 drives the motors, B2 the Arduino (types unknown); common ground. Change it whenever DEFINE.h pins change. Only the .tex goes in git. Layout: +5 V rail and GND rail along the bottom; the user removed the driver's +5 V logic wire on purpose.
+- Both .tex files compile with XeLaTeX only (user edits in Overleaf). Hebrew: `\he{...}` inline/in TikZ nodes, `otherlanguage{hebrew}` for paragraphs; font DejaVuSans (David CLM / FreeSerif are not on the test compiler). Math inside Hebrew renders fine. The user is translating some sentences and will send flowchart fixes.
 - Ideas the user raised but did not build: Stage 1 scanning the right laser for the funnel opening, then a 90-degree turn (needs the course geometry from the user).
 
 ## Branch `course-script` (state at end of 2026-12-13)
