@@ -100,13 +100,13 @@ Final controllers on branch `course-script`. Numbers come from `src/CourseScript
 - **Sign convention:** roll > 0 = right bank (downhill is left); pitch < 0 = nose up.
 - **Mouth entry (open loop):** steer −10 (right) for 1.5 s. It runs only after a wall-end or timeout hand-over, not after a tilt hand-over, and stops early once the tilt reaches 6°.
 - **Mode selection by tilt:**
-  - **On a bank (|roll| ≥ 7°):** steer = sign(roll) × (11 − 1.5 × pitch), limited to ±15.
-    - The 11 is a constant drift downhill.
+  - **On a bank (|roll| ≥ 7°):** steer = sign(roll) × (14 − 2.0 × pitch), limited to ±20.
+    - The 14 is a constant drift downhill.
     - The pitch term acts as heading feedback: nose up (still climbing) turns more downhill; nose down (coming off the bank) turns back, so the robot leaves the bank lined up with the wadi.
-  - **Head-on climb (|pitch| ≥ 8°, |roll| < 4°):** P control toward the light (gain 20 on the light-bearing error, limited to ±15), or full steer to the low side if the light is too weak.
+  - **Head-on climb (|pitch| ≥ 8°, |roll| < 4°):** P control toward the light (gain 20 on the light-bearing error, limited to ±20), or full steer to the low side if the light is too weak.
     - Before any bank has been met, at least 10 to the left: the first bank is always the right one.
   - **Climb with roll (|pitch| ≥ 8°, |roll| ≥ 4°):** the same bank rule.
-  - **Pivot on a nose-up climb (pitch ≤ −8°):** whichever rule applies only picks the direction. The robot stops driving forward and pivots in place (wheels opposite, steer 25) until the nose comes down, for at most 3.5 s; then it drives on, turning, until the climb ends (one pivot spun 6.7 s on a slope and left the wrong way). This is a bang-bang turn: driving on while turning was too gentle to get off the bank.
+  - **Pivot on a nose-up climb (pitch ≤ −8°):** a committed open-loop turn of about 135°. The robot stops driving forward and pivots in place (wheels opposite, steer 25) for 2.7 s (about 50°/s; there is no gyro, so the angle is by time). The direction (downhill, or by the head-on rule) is fixed when the pivot starts, because the roll swings as it turns. The front stop does not interrupt it. After the pivot it drives on with the bank rule above; a new pivot needs the climb to end first.
   - **Flat or mild tilt:** P control toward the light (gain 6, limited to ±8).
     - Light-bearing error = b − (−0.8): with the light straight ahead the bearing reads about −0.8 (the right LDR is stronger). Steering to 0 left Stage 4 aimed right of the light.
     - In the dark: a timed unwind. On banks and climbs the controller stores 0.5 × ∫ steer dt (capped at ±30 steer·s). On the flat it steers 14 the opposite way until that is used up.

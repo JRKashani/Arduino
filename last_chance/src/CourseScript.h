@@ -128,8 +128,9 @@ const int WADI_LIGHT_MAX_STEER = 8;           // gentle: 14 helped it zigzag acr
 // alone kept full steer while it ran along the bank (pitch 0, roll 13) and turned
 // it 120-150 deg, then across the flat to the other bank (sixth session).
 // 2026-12-13: at roll 12-13, nose level, 8 gave steer 4-8 and it ran along the bank for 8 s.
-const float WADI_DOWNHILL_STEER = 11.0f;      // along the bank: drift down; 4 and 8 stayed on the bank
-const float WADI_PITCH_GAIN = 1.5f;           // per degree: nose up turns away, nose down turns back
+// 2026-12-15 (user): after the pivot, steer on the IMU harder (were 11 and 1.5, max 15).
+const float WADI_DOWNHILL_STEER = 14.0f;      // along the bank: drift down; 4 and 8 stayed on the bank
+const float WADI_PITCH_GAIN = 2.0f;           // per degree: nose up turns away, nose down turns back
 // Ninth session: roll +5..+6 with pitch 0 for 12 s (a mild tilt, not a bank) kept
 // the bank steering at +8..+11: a full circle, and never flat enough to end.
 const float WADI_BANK_ROLL_DEG = 7.0f;        // less roll (and not climbing) counts as flat
@@ -144,9 +145,12 @@ const int WADI_FIRST_CLIMB_LEFT_STEER = 10;
 // Untethered runs, 2026-12-13 (user): both runs climbed a bank and turned back too
 // gently. Climbing (pitch past WADI_CLIMB_PITCH_DEG) now pivots in place.
 const int WADI_PIVOT_STEER = 25;              // speed 0: wheels opposite; the sweep pivots at 20 on the flat
-// 2026-12-13 evening: good pivots took 0.8-4.1 s; one spun 6.7 s with the nose
-// still up and left the wadi out the wrong side (user).
-const unsigned long WADI_PIVOT_MAX_MS = 3500UL; // then it drives on, turning, until the climb ends
+// 2026-12-13 evening: pivots ended on the nose coming down took 0.8-4.1 s, one
+// spun 6.7 s and left out the wrong side. 2026-12-15 (user): the pivot was
+// problematic; make it a fixed 135 deg, then steer on the IMU, harder.
+// Turn rate about 2 deg/s per steer unit (MotorCalibration.h): 25 -> 50 deg/s.
+const float WADI_PIVOT_DEG = 135.0f;
+const unsigned long WADI_PIVOT_MS = (unsigned long)(1000.0f * WADI_PIVOT_DEG / (2.0f * WADI_PIVOT_STEER)); // 2.7 s
 // Same runs: on the flat it steered to bearing 0 (-0.8..-2.1 read "light right"),
 // and the Stage 5 scan then found the light at its far left edge in 4 of 5 runs.
 const float WADI_LIGHT_AHEAD_BEARING = -0.8f; // the bearing with the light straight ahead (Stage 5 note)

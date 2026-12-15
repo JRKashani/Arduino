@@ -178,7 +178,7 @@ const float WADI_ROLL_TAU_S = 0.4f;              // roll low-pass
 const float WADI_ENTRY_TILT_DEG = 6.0f;          // flat floor peaks under 5 filtered
 const unsigned long WADI_TILT_CONFIRM_MS = 300UL;
 const float WADI_ROLL_DEADBAND_DEG = 2.0f;
-const int WADI_MAX_STEER = 15;                   // also the full steer when climbing
+const int WADI_MAX_STEER = 20;                   // also the full steer when climbing (15 before 2026-12-15: harder on the IMU)
 
 // Stage 5: stop this far from the light's pole, measured from the nose.
 const float LIGHT_STOP_DISTANCE_CM = 12.0;
