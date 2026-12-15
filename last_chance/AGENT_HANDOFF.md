@@ -2,6 +2,12 @@
 
 Short state for the next agent session. Update in place. Long human doc: `HANDOFF.md`.
 
+## FINAL VERSION (2026-12-15): the code is frozen for the documentation
+
+- The robot runs the tree of 980b030 (HEAD has the same `src/` and `lib/`: da0c2a4, a 135-degree wadi pivot, was reverted by 987826a and never ran). Pushed to GitHub (`origin`, branch `course-script`). There is no GitLab remote.
+- Documentation work now: `docs/control-systems.md` (full detail), `docs/control-summary.txt` (short), `docs/code-map.txt`, `docs/flowcharts/flowcharts.tex` (9 TikZ flowcharts; keep only the .tex in git, never the PDF/aux files). Any code change must be mirrored in all four.
+- Ideas the user raised but did not build: Stage 1 scanning the right laser for the funnel opening, then a 90-degree turn (needs the course geometry from the user).
+
 ## Branch `course-script` (state at end of 2026-12-13)
 
 - Last commit 21902dd. `docs/control-systems.md` is the per-stage control-systems write-up for the course report (bullets, final controllers only). Keep it in sync with any constant change.
