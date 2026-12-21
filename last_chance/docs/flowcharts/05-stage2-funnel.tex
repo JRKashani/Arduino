@@ -5,27 +5,29 @@
 
 \begin{document}
 \begin{tikzpicture}[node distance=6mm]
-\node[term] (st) {Stage 2 starts};
-\node[io, below=of st] (rd) {Read $L$, $R$, front, front-right};
-\node[proc, below=of rd] (err) {$e = L - R$ (no return or over 60 counts as 60)\\
-  $\dot e$ every 150 ms, low-pass $\alpha = 0.4$, limit $\pm 30$ cm/s};
-\node[dec, below=of err] (exit) {Narrowed ($L+R \le 70$ seen), then left lost
-  for 0.2 s?};
-\node[exit, right=14mm of exit] (to3) {To Stage 3};
-\node[dec, below=of exit] (corner) {Narrowed, $L+R \le 50$ and front $\le 40$?};
-\node[dec, below=of corner] (time) {9 s of driving? (recoveries excluded)};
-\node[dec, below=of time] (diag) {Front-right $\le 11$?};
-\node[proc, anchor=west, text width=40mm] (pdiag) at ($(diag.center)+(42mm,0)$) {steer $= +22$
-  (left, off the wall corner)};
+\node[term] (st) {\he{התחלת שלב 2 - המשפך}};
+\node[io, below=of st] (rd) {\he{קרא נתוני מרחק \enm{L}, \enm{R}, קדמי, ימין-קדמי}};
+\node[proc, below=of rd, text width=66mm] (err) {\he{\enm{e = L - R} (ללא קליטה או מעל 60 נחשב 60)}\\
+  \he{\enm{\dot e} = קצב השינוי של \enm{e}, מחושב כל 0.15 שניות, מסונן ומוגבל
+  ל-\enm{\pm 30} ס"מ לשנייה}\\
+  \he{\enm{\alpha = 0.4} = משקל המדידה החדשה במסנן:}\\
+  $\dot e = \alpha\,\dot e_{new} + (1-\alpha)\,\dot e_{old}$};
+\node[dec, below=of err] (exit) {\he{\enm{L+R \le 70}, ואז הקיר השמאלי נעלם ל-0.2 שניות?}};
+\node[exit, right=14mm of exit] (to3) {\he{עבור לשלב 3 - מעקב אחרי קיר}};
+\node[dec, below=of exit] (corner) {\he{\enm{L+R \le 50} וגם קדמי~\hle{40}?}};
+\node[dec, below=of corner] (time) {\he{9 שניות של התקדמות? (ללא תמרונים מתקנים)}};
+\node[dec, below=of time] (diag) {\he{ימין-קדמי~\hle{11}?}};
+\node[proc, anchor=west, text width=40mm] (pdiag) at ($(diag.center)+(42mm,0)$)
+  {\he{\enm{\text{steer} = +22} (שמאלה, הרחק מפינת הקיר)}};
 \node[dec, below=of diag] (dead) {$|e| \le 3$?};
 \node[proc, anchor=west, text width=40mm] (p0) at ($(dead.center)+(42mm,0)$) {$P = 0$};
-\node[dec, below=of dead] (nearw) {Nearest wall $< 15$?};
+\node[dec, below=of dead] (nearw) {\he{הקיר הקרוב~\hlt{15}?}};
 \node[proc, anchor=west, text width=40mm] (pn) at ($(nearw.center)+(42mm,0)$) {$P = 0.8\,e$};
-\node[proc, below=of nearw] (pf) {$P = 0.3\,e$, limit $\pm 7$\\
-  ($P = 0$ unless both lasers have a return)};
-\node[proc, below=of pf] (pd) {$D = 1.5 \times$ ($\dot e$ beyond the $\pm 6$ cm/s
-  the narrowing alone gives)\\ steer $= +2 + \text{limit}(P + D, \pm 22)$};
-\node[proc, below=of pd] (drv) {Drive: PWM 50, wheel bias $-10$};
+\node[proc, below=of nearw, text width=60mm] (pf) {\he{\enm{P = 0.3\,e}, מוגבל ל-\enm{\pm 7}}\\
+  \he{(\enm{P = 0} אם לפחות אחד מהחיישנים הצידיים ללא קריאה יציבה)}};
+\node[proc, below=of pf, text width=60mm] (pd) {\he{\enm{D = 1.5\,\dot e}, רק על החלק שמעבר
+  ל-\enm{\pm 6} ס"מ לשנייה (ההצרה עצמה)}\\ $\text{steer} = 2 + \text{limit}(P + D, \pm 22)$};
+\node[proc, below=of pd] (drv) {\he{סע קדימה}};
 \draw[flow] (st) -- (rd);
 \draw[flow] (rd) -- (err);
 \draw[flow] (err) -- (exit);
