@@ -1,0 +1,56 @@
+% Flowchart 5: stage2-funnel. Numbers match src/CourseScript.h and src/DEFINE.h.
+% Compile with XeLaTeX; needs style.tex in the same folder.
+\documentclass[11pt, border=4mm]{standalone}
+\input{style}
+
+\begin{document}
+\begin{tikzpicture}[node distance=6mm]
+\node[term] (st) {Stage 2 starts};
+\node[io, below=of st] (rd) {Read $L$, $R$, front, front-right};
+\node[proc, below=of rd] (err) {$e = L - R$ (no return or over 60 counts as 60)\\
+  $\dot e$ every 150 ms, low-pass $\alpha = 0.4$, limit $\pm 30$ cm/s};
+\node[dec, below=of err] (exit) {Narrowed ($L+R \le 70$ seen), then left lost
+  for 0.2 s?};
+\node[exit, right=14mm of exit] (to3) {To Stage 3};
+\node[dec, below=of exit] (corner) {Narrowed, $L+R \le 50$ and front $\le 40$?};
+\node[dec, below=of corner] (time) {9 s of driving? (recoveries excluded)};
+\node[dec, below=of time] (diag) {Front-right $\le 11$?};
+\node[proc, anchor=west, text width=40mm] (pdiag) at ($(diag.center)+(42mm,0)$) {steer $= +22$
+  (left, off the wall corner)};
+\node[dec, below=of diag] (dead) {$|e| \le 3$?};
+\node[proc, anchor=west, text width=40mm] (p0) at ($(dead.center)+(42mm,0)$) {$P = 0$};
+\node[dec, below=of dead] (nearw) {Nearest wall $< 15$?};
+\node[proc, anchor=west, text width=40mm] (pn) at ($(nearw.center)+(42mm,0)$) {$P = 0.8\,e$};
+\node[proc, below=of nearw] (pf) {$P = 0.3\,e$, limit $\pm 7$\\
+  ($P = 0$ unless both lasers have a return)};
+\node[proc, below=of pf] (pd) {$D = 1.5 \times$ ($\dot e$ beyond the $\pm 6$ cm/s
+  the narrowing alone gives)\\ steer $= +2 + \text{limit}(P + D, \pm 22)$};
+\node[proc, below=of pd] (drv) {Drive: PWM 50, wheel bias $-10$};
+\draw[flow] (st) -- (rd);
+\draw[flow] (rd) -- (err);
+\draw[flow] (err) -- (exit);
+\draw[flow] (exit) -- node[lab, above] {yes} (to3);
+\draw[flow] (exit) -- node[lab, right] {no} (corner);
+\draw[flow] (corner.east) -| node[lab, above, pos=0.2] {yes} (to3.south);
+\draw[flow] (corner) -- node[lab, right] {no} (time);
+\draw[flow] (time.east) -| node[lab, above, pos=0.2] {yes} (to3.south);
+\draw[flow] (time) -- node[lab, right] {no} (diag);
+\draw[flow] (diag) -- node[lab, above] {yes} (pdiag);
+\draw[flow] (diag) -- node[lab, right] {no} (dead);
+\draw[flow] (dead) -- node[lab, above] {yes} (p0);
+\draw[flow] (dead) -- node[lab, right] {no} (nearw);
+\draw[flow] (nearw) -- node[lab, above] {yes} (pn);
+\draw[flow] (nearw) -- node[lab, right] {no} (pf);
+\draw[flow] (pf) -- (pd);
+\coordinate (busA) at ($(p0.east)+(4mm,0)$);
+\draw[flow] (p0.east) -- (busA) |- (pd.east);
+\draw[line] (pn.east) -- (pn.east -| busA);
+\draw[flow] (pdiag.east) -- ++(10mm,0) |- (drv.east);
+\draw[flow] (pd) -- (drv);
+\coordinate (L) at ($(rd.west)+(-25mm,0)$);
+\draw[flow] (drv.south) -- ++(0,-5mm) -| (L) -- (rd.west);
+\figcaption{5}{Stage 2, funnel: PD centring on $L - R$ (\texttt{src/EntryStages.cpp},
+  \texttt{funnelSteer}; rate in \texttt{src/FunnelHeading.cpp}). Blocked
+  front, front-right or left side: reverse recovery (Fig.~3).}
+\end{tikzpicture}
+\end{document}

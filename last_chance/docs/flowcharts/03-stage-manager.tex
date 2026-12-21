@@ -1,0 +1,60 @@
+% Flowchart 3: stage-manager. Numbers match src/CourseScript.h and src/DEFINE.h.
+% Compile with XeLaTeX; needs style.tex in the same folder.
+\documentclass[11pt, border=4mm]{standalone}
+\input{style}
+
+\begin{document}
+\begin{tikzpicture}[node distance=6mm]
+\node[term] (st) {Each loop, while a stage runs};
+\node[proc, below=of st] (ref) {Update the room-light reference (each LDR's
+  minimum since Stage 3)};
+\node[dec, below=of ref] (rec) {Recovery running?};
+\node[proc, right=12mm of rec, text width=50mm] (recstep) {Next recovery step:
+  back up (PWM 45, 1.2 s), pivot on the spot (steer 20, 0.9 s, about
+  $30^\circ$), then resume the stage};
+\node[dec, below=of rec] (hold) {Stage 4 and front $\le 20$?\\ (held until $\ge 30$)};
+\node[proc, right=12mm of hold, text width=50mm] (wait) {Stop and wait for the
+  path to clear};
+\node[dec, below=of hold] (blk) {Stage 2 or 3 blocked?\\ St.\,2: front $\le 25$,
+  front-right $\le 10$ or $L \le 12$; St.\,3: front $\le 20$};
+\node[dec, right=10mm of blk, text width=22mm] (conf) {Blocked for 0.2 s?};
+\node[proc, right=8mm of conf, text width=22mm] (stopm) {Stop the motors};
+\node[dec, below=of conf, text width=22mm] (tries) {A try left?\\ (3 max)};
+\node[stop, right=8mm of tries] (stoprun) {Stop the run};
+\node[proc, below=of tries, text width=50mm] (begin) {Start a recovery.
+  Direction: left wall close $\to$ right; front-right close or Stage 3 $\to$
+  left; else away from the side it was closing on; else toward more room};
+\node[proc, below=of blk] (runst) {Run the current stage's controller
+  (Figs.~4--8)};
+\node[dec, anchor=north] (fin) at ($(runst.south |- begin.south)+(0,-8mm)$) {Stage finished?};
+\node[proc, right=12mm of fin, text width=50mm] (next) {Start the next stage
+  (recovery tries reset), or stop after Stage 5 or on a failure};
+\node[term, below=of fin] (end) {End of this loop};
+\coordinate (bus) at ($(stopm.east)+(6mm,0)$);
+\draw[flow] (st) -- (ref);
+\draw[flow] (ref) -- (rec);
+\draw[flow] (rec) -- node[lab, above] {yes} (recstep);
+\draw[flow] (rec) -- node[lab, right] {no} (hold);
+\draw[flow] (hold) -- node[lab, above] {yes} (wait);
+\draw[flow] (hold) -- node[lab, right] {no} (blk);
+\draw[flow] (blk) -- node[lab, above] {yes} (conf);
+\draw[flow] (blk) -- node[lab, right] {no} (runst);
+\draw[flow] (conf) -- node[lab, above] {no} (stopm);
+\draw[flow] (conf) -- node[lab, right] {yes} (tries);
+\draw[flow] (tries) -- node[lab, above] {no} (stoprun);
+\draw[flow] (tries) -- node[lab, right] {yes} (begin);
+\draw[flow] (runst) -- (fin);
+\draw[flow] (fin) -- node[lab, above] {yes} (next);
+\draw[flow] (fin) -- node[lab, right] {no} (end);
+\draw[line] (recstep.east) -- (recstep.east -| bus);
+\draw[line] (wait.east) -- (wait.east -| bus);
+\draw[line] (stopm.east) -- (stopm.east -| bus);
+\draw[line] (begin.east) -- (begin.east -| bus);
+\draw[line] (next.east) -- (next.east -| bus);
+\draw[line] (recstep.east -| bus) -- (end.east -| bus);
+\draw[flow] (end.east -| bus) -- (end.east);
+\figcaption{3}{Stage manager and safety layer, run every loop
+  (\texttt{src/StageManager.cpp}, \texttt{lib/Recovery}). Stages 1 and 5 have
+  no front stop: their own exits use the front sensor.}
+\end{tikzpicture}
+\end{document}

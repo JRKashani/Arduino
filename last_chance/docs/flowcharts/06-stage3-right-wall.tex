@@ -1,0 +1,59 @@
+% Flowchart 6: stage3-right-wall. Numbers match src/CourseScript.h and src/DEFINE.h.
+% Compile with XeLaTeX; needs style.tex in the same folder.
+\documentclass[11pt, border=4mm]{standalone}
+\input{style}
+
+\begin{document}
+\begin{tikzpicture}[node distance=6mm]
+\node[term] (st) {Stage 3 starts (room-light reference reset)};
+\node[io, below=of st] (rd) {Read $R$, front, front-right, tilt};
+\node[dec, below=of rd] (tilt) {Tilt $\ge 6^\circ$ for 0.3 s?};
+\node[exit, right=14mm of tilt] (to4a) {To Stage 4 (on a slope)};
+\node[proc, below=of tilt, text width=70mm] (corner) {Corner steer: 0 to 25 as
+  the front falls from 45 to 28; before arming also front-right 14 to 6 (with
+  front $\le 45$). Held 0.8 s through front echo dropouts};
+\node[proc, below=of corner, text width=70mm] (arm) {Armed? front $\le 35$ seen,
+  $\ge 4$ s in the stage and 1.5 s with no corner steer; or 13 s};
+\node[proc, below=of arm, text width=70mm] (wend) {Wall end? $R$ raw $\ge 50$
+  three times (1.2 s while turning left), or no valid $R$ for 0.8 s};
+\node[dec, below=of wend] (endq) {Armed and wall end?};
+\node[exit, right=14mm of endq] (to4b) {To Stage 4 (wadi mouth)};
+\node[dec, below=of endq] (time) {25 s in the stage?};
+\node[dec, below=of time] (gap) {$R$ lost $< 0.8$ s and no corner steer?};
+\node[proc, right=14mm of gap, text width=34mm] (keep) {Keep the last command};
+\node[proc, below=of gap, text width=70mm] (pid) {PID on $e = R - 12$ (capped;
+  a lost wall counts as $+100$ mm):\\ $K_p = 0.10$ per mm,
+  $K_i = 0.07$ per mm$\cdot$s (only within $\pm 40$ mm, limit $\pm 6$),
+  $K_d = 0.15$ per mm/s (filtered)};
+\node[proc, below=of pid, text width=70mm] (lim) {No steer toward the wall for
+  1.5 s after a recovery, or while the front is lost and front-right
+  $\le 20$. Armed and the wall falling away: at most 6 toward it};
+\node[proc, below=of lim, text width=70mm] (ovr) {Override (max-selector):
+  away $= \max$(corner steer, front-right guard 0 to 15 as it falls from 13 to 7)\\
+  steer $= \max(\text{PID}, \text{away})$, limit $\pm 25$};
+\node[proc, below=of ovr, text width=70mm] (drv) {Slew limit 150 per s; speed 50
+  down to 30 at full steer; drive};
+\draw[flow] (st) -- (rd);
+\draw[flow] (rd) -- (tilt);
+\draw[flow] (tilt) -- node[lab, above] {yes} (to4a);
+\draw[flow] (tilt) -- node[lab, right] {no} (corner);
+\draw[flow] (corner) -- (arm);
+\draw[flow] (arm) -- (wend);
+\draw[flow] (wend) -- (endq);
+\draw[flow] (endq) -- node[lab, above] {yes} (to4b);
+\draw[flow] (endq) -- node[lab, right] {no} (time);
+\draw[flow] (time.east) -| node[lab, above, pos=0.2] {yes} (to4b.south);
+\draw[flow] (time) -- node[lab, right] {no} (gap);
+\draw[flow] (gap) -- node[lab, above] {yes} (keep);
+\draw[flow] (gap) -- node[lab, right] {no} (pid);
+\draw[flow] (pid) -- (lim);
+\draw[flow] (lim) -- (ovr);
+\draw[flow] (ovr) -- (drv);
+\coordinate (L) at ($(rd.west)+(-30mm,0)$);
+\draw[flow] (drv.south) -- ++(0,-5mm) -| (L) -- (rd.west);
+\draw[flow] (keep.south) |- ($(drv.south)+(0,-5mm)$);
+\figcaption{6}{Stage 3, right wall: PID wall following with an avoidance override
+  (\texttt{src/WallStage.cpp}, \texttt{followWall}). Front blocked: reverse
+  recovery (Fig.~3).}
+\end{tikzpicture}
+\end{document}

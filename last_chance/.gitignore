@@ -6,3 +6,13 @@ imu_tilt_sessions/
 distance_sessions/
 manual_sessions/
 auto_sessions/
+
+# LaTeX output: only the .tex sources go in git
+docs/flowcharts/**/*.pdf
+docs/flowcharts/**/*.aux
+docs/flowcharts/**/*.log
+docs/flowcharts/**/*.synctex.gz
+docs/schematic/**/*.pdf
+docs/schematic/**/*.aux
+docs/schematic/**/*.log
+docs/schematic/**/*.synctex.gz

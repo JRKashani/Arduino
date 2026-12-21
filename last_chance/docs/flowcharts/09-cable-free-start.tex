@@ -1,0 +1,34 @@
+% Flowchart 9: cable-free-start. Numbers match src/CourseScript.h and src/DEFINE.h.
+% Compile with XeLaTeX; needs style.tex in the same folder.
+\documentclass[11pt, border=4mm]{standalone}
+\input{style}
+
+\begin{document}
+\begin{tikzpicture}[node distance=6mm]
+\node[term] (st) {Reset button or power on};
+\node[proc, below=of st] (stop) {Motors stopped};
+\node[dec, below=of stop] (settled) {Settled since the last upload? (EEPROM)};
+\node[proc, right=14mm of settled, text width=46mm] (settle) {Stay off. After
+  5 s of running: mark settled (the next reset starts the course)};
+\node[dec, below=of settled] (flag) {Countdown flag still set? (a reset during
+  the countdown)};
+\node[proc, right=14mm of flag, text width=46mm] (cancel) {Cancel: green LED,
+  the robot stays still};
+\node[proc, below=of flag] (count) {Set the flag; count down 3 s with the LEDs
+  blinking (faster in the last second)};
+\node[dec, below=of count] (pcq) {Line from the PC during the countdown?};
+\node[proc, right=14mm of pcq, text width=46mm] (pcc) {Cancel: the PC drives
+  (tethered run)};
+\node[proc, below=of pcq] (go) {Clear the flag; start Stage 1 (self run)};
+\draw[flow] (st) -- (stop);
+\draw[flow] (stop) -- (settled);
+\draw[flow] (settled) -- node[lab, above] {no} (settle);
+\draw[flow] (settled) -- node[lab, right] {yes} (flag);
+\draw[flow] (flag) -- node[lab, above] {yes} (cancel);
+\draw[flow] (flag) -- node[lab, right] {no} (count);
+\draw[flow] (count) -- (pcq);
+\draw[flow] (pcq) -- node[lab, above] {yes} (pcc);
+\draw[flow] (pcq) -- node[lab, right] {no} (go);
+\figcaption{9}{Cable-free start (\texttt{src/auto\_drive/SelfStart.cpp}).}
+\end{tikzpicture}
+\end{document}

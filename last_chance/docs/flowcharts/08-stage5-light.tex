@@ -1,0 +1,58 @@
+% Flowchart 8: stage5-light. Numbers match src/CourseScript.h and src/DEFINE.h.
+% Compile with XeLaTeX; needs style.tex in the same folder.
+\documentclass[11pt, border=4mm]{standalone}
+\input{style}
+
+\begin{document}
+\begin{tikzpicture}[node distance=6mm]
+\node[term] (st) {Stage 5 starts};
+\node[proc, below=of st] (r) {Pivot right 1.8 s (speed 0, steer 20)};
+\node[proc, below=of r] (scan) {Scan: pivot left 4.6 s; note the time $t_{pk}$ of
+  the largest $L_{ldr} + R_{ldr}$};
+\node[proc, below=of scan] (back) {Pivot right for $4.6 - t_{pk} + 0.15$ s; go on
+  (at most 0.5 s more) while the sum is under 92\,\% of the peak};
+\node[proc, below=of back] (aim) {$b_{aim}$ = the light bearing now
+  (counts as straight ahead)};
+\node[io, below=of aim] (rd) {Read front, front-right, LDRs};
+\node[dec, below=of rd] (at) {Front $\le 22$, front-right $\le 6$, or front lost
+  after $\le 30$?};
+\node[done, right=14mm of at] (done) {Stop: at the light};
+\node[dec, below=of at] (time) {25 s of driving?};
+\node[stop, right=14mm of time] (tout) {Stop (time out)};
+\node[dec, below=of time] (side) {Front-right $\le 25$ and (front lost or 20
+  closer than the front)?};
+\node[proc, anchor=west, text width=44mm] (ps) at ($(side.center)+(42mm,0)$) {Something on the right:
+  steer $= +10$ (left, past it)};
+\node[dec, below=of side] (lu) {Light usable? (both LDRs together $\ge 40$
+  above room light)};
+\node[proc, anchor=west, text width=44mm] (pl) at ($(lu.center)+(42mm,0)$) {$\epsilon = b - b_{aim}$\\
+  steer $= -2 + \text{limit}(k\,\epsilon, \pm 25)$\\ $k = 55$
+  ($\times 1.4$ if $\epsilon < 0$, light to the right)};
+\node[proc, below=of lu] (pdk) {steer $= -2$ (trim only)};
+\node[proc, below=of pdk] (drv) {Drive: PWM 45, wheel bias $-10$};
+\draw[flow] (st) -- (r);
+\draw[flow] (r) -- (scan);
+\draw[flow] (scan) -- (back);
+\draw[flow] (back) -- (aim);
+\draw[flow] (aim) -- (rd);
+\draw[flow] (rd) -- (at);
+\draw[flow] (at) -- node[lab, above] {yes} (done);
+\draw[flow] (at) -- node[lab, right] {no} (time);
+\draw[flow] (time) -- node[lab, above] {yes} (tout);
+\draw[flow] (time) -- node[lab, right] {no} (side);
+\draw[flow] (side) -- node[lab, above] {yes} (ps);
+\draw[flow] (side) -- node[lab, right] {no} (lu);
+\draw[flow] (lu) -- node[lab, above] {yes} (pl);
+\draw[flow] (lu) -- node[lab, right] {no} (pdk);
+\draw[flow] (pdk) -- (drv);
+\coordinate (busC) at ($(ps.east)+(4mm,0)$);
+\draw[flow] (ps.east) -- (busC) |- (drv.east);
+\draw[line] (pl.east) -- (pl.east -| busC);
+\coordinate (L) at ($(rd.west)+(-25mm,0)$);
+\draw[flow] (drv.south) -- ++(0,-5mm) -| (L) -- (rd.west);
+\figcaption{8}{Stage 5, light: open-loop scan, then P control on the light bearing
+  (\texttt{src/LightSweep.cpp}, \texttt{src/LightStage.cpp},
+  \texttt{src/LightRef.cpp}). No front stop here: the stage's own stop
+  replaces it.}
+\end{tikzpicture}
+\end{document}

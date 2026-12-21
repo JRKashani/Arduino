@@ -1,0 +1,31 @@
+% Flowchart 4: stage1-open-area. Numbers match src/CourseScript.h and src/DEFINE.h.
+% Compile with XeLaTeX; needs style.tex in the same folder.
+\documentclass[11pt, border=4mm]{standalone}
+\input{style}
+
+\begin{document}
+\begin{tikzpicture}[node distance=6mm]
+\node[term] (st) {Stage 1 starts};
+\node[io, below=of st] (rd) {Read $L$, $R$, front, front-right};
+\node[dec, below=of rd] (walls) {Both side walls and $L+R \le 85$?};
+\node[exit, right=14mm of walls] (to2) {To Stage 2};
+\node[dec, below=of walls] (near) {Front-right $\le 18$ or front $\le 30$?};
+\node[dec, below=of near] (time) {15 s passed?};
+\node[stop, right=14mm of time] (stop) {Stop (no funnel)};
+\node[proc, below=of time] (drv) {Drive open loop: PWM 60, steer trim $+2$,
+  wheel bias $-8$ (feed-forward against the drift to the right)};
+\draw[flow] (st) -- (rd);
+\draw[flow] (rd) -- (walls);
+\draw[flow] (walls) -- node[lab, above] {yes} (to2);
+\draw[flow] (walls) -- node[lab, right] {no} (near);
+\draw[flow] (near.east) -| node[lab, above, pos=0.25] {yes} (to2.south);
+\draw[flow] (near) -- node[lab, right] {no} (time);
+\draw[flow] (time) -- node[lab, above] {yes} (stop);
+\draw[flow] (time) -- node[lab, right] {no} (drv);
+\coordinate (L) at ($(rd.west)+(-25mm,0)$);
+\draw[flow] (drv.south) -- ++(0,-5mm) -| (L) -- (rd.west);
+\figcaption{4}{Stage 1, open area: open-loop drive
+  (\texttt{src/EntryStages.cpp}, \texttt{runApproach}). The robot is aimed at
+  the funnel by hand.}
+\end{tikzpicture}
+\end{document}
