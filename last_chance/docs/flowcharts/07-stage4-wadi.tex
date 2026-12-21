@@ -5,38 +5,42 @@
 
 \begin{document}
 \begin{tikzpicture}[node distance=6mm]
-\node[term] (st) {Stage 4 starts};
-\node[io, below=of st] (rd) {Read roll and pitch (low-pass, $\tau = 0.4$ s) and
-  the light bearing $b$};
-\node[proc, below=of rd] (slope) {First slope (tilt $\ge 6^\circ$, or 6 s)?
-  Then the crossing clock runs};
-\node[dec, below=of slope] (cross) {Crossed?\\ (see caption)};
-\node[exit, right=14mm of cross] (to5) {To Stage 5};
-\node[dec, below=of cross] (mouth) {Mouth turn? (from the wall end, first 1.5 s,
-  still flat)};
-\node[proc, anchor=west, text width=46mm] (pm) at ($(mouth.center)+(42mm,0)$) {steer $= -10$ (right)};
-\node[dec, below=of mouth] (flat) {$|\text{pitch}| < 8^\circ$ and
-  $|\text{roll}| < 7^\circ$? (flat)};
-\node[proc, anchor=west, text width=46mm] (pf) at ($(flat.center)+(42mm,0)$) {Light usable: steer
-  $= 6\,(b + 0.8)$, limit $\pm 8$. Too dark: steer 14 the other way until the
-  stored bank turn is undone};
-\node[dec, below=of flat] (head) {Climbing ($|\text{pitch}| \ge 8^\circ$) with
-  $|\text{roll}| < 4^\circ$? (head-on)};
-\node[proc, anchor=west, text width=46mm] (ph) at ($(head.center)+(42mm,0)$) {steer $= 20\,(b + 0.8)$,
-  limit $\pm 15$ (too dark: full steer to the low side). Before any bank: at
-  least $+10$ (left)};
-\node[proc, below=of head, text width=60mm] (pb) {Bank rule: steer
-  $= \text{sign(roll)} \cdot (11 - 1.5 \cdot \text{pitch})$, limit $\pm 15$\\
-  (nose up turns harder downhill; nose down turns back to leave lined up)};
-\node[dec, below=9mm of pb] (piv) {Nose up (pitch $\le -8^\circ$) and this
-  pivot $< 3.5$ s?};
-\node[proc, anchor=west, text width=46mm] (pp) at ($(piv.center)+(42mm,0)$) {Pivot in place: steer
-  $\pm 25$ in the rule's direction, speed 0};
-\node[proc, below=of piv] (drv) {Drive with the steer: speed 50 (0 while
-  pivoting)};
+\node[term] (st) {\he{התחלת שלב 4 - ואדי}};
+\node[io, below=of st, text width=58mm] (rd) {\he{קרא גלגול ועלרוד (מסוננים, זמן תגובה
+  \enm{\tau = 0.4} שניות) ואת כיוון האור \enm{b}}};
+\node[proc, below=of rd, text width=72mm] (slope) {\he{עם השיפוע הראשון (6 מעלות ומעלה) מתחילה
+  מדידת זמן החצייה של שלב 4}\\ \he{(אם אין שיפוע, היא מתחילה אחרי 6 שניות)}};
+\node[proc, below=of slope, text width=72mm] (chk) {\textbf{\he{בדוק אם הוואדי נחצה}}\\
+  \he{עברו לפחות 12.5 שניות חצייה, השיפוע קטן מ-5 מעלות למשך 2 שניות, ועכשיו קטן מ-3.5}\\
+  \he{או: עברו 25 שניות, ועכשיו השיפוע קטן מ-3.5}\\
+  \he{או: עברו 30 שניות}};
+\node[dec, below=of chk] (cross) {\he{הוואדי נחצה?}};
+\node[exit, right=14mm of cross] (to5) {\he{עבור לשלב 5 - מקור האור}};
+\node[dec, below=of cross] (mouth) {\he{עד 1.5 שניות מסיום שלב 3, אין שיפוע?}};
+\node[proc, anchor=west, text width=46mm] (pm) at ($(mouth.center)+(42mm,0)$)
+  {\he{היגוי ימינה אל פתח הוואדי: \enm{\text{steer} = -10}}};
+\node[dec, below=of mouth] (flat) {\he{לא על גדה?}\\ $|\text{pitch}| < 8^\circ$,
+  $|\text{roll}| < 7^\circ$};
+\node[proc, anchor=west, text width=46mm] (pf) at ($(flat.center)+(42mm,0)$) {\he{האור נקלט:
+  \enm{\text{steer} = 6\,(b + 0.8)}, מוגבל ל-\enm{\pm 8}. חשוך מדי: היגוי של 14 לכיוון ההפוך,
+  עד לביטול מחצית הפנייה שנצברה על הגדה}};
+\node[dec, below=of flat] (head) {\he{מטפס ישר על הגדה?}\\ $|\text{pitch}| \ge 8^\circ$,
+  $|\text{roll}| < 4^\circ$};
+\node[proc, anchor=west, text width=46mm] (ph) at ($(head.center)+(42mm,0)$)
+  {\he{\enm{\text{steer} = 20\,(b + 0.8)}, מוגבל ל-\enm{\pm 15} (חשוך מדי: היגוי מלא לצד
+  הנמוך). לפני הגדה הראשונה: לפחות \enm{+10} (שמאלה)}};
+\node[proc, below=of head, text width=60mm] (pb) {\he{נסיעה על הגדה, מוגבל ל-\enm{\pm 15}:}\\
+  $\text{steer} = \text{sign(roll)} \cdot (11 - 1.5 \cdot \text{pitch})$\\
+  \he{(אף למעלה: היגוי חד יותר במורד; אף למטה: היגוי חזרה, ליציאה ישרה)}};
+\node[dec, below=9mm of pb] (piv) {\he{אף למעלה (8 מעלות ומעלה), והסיבוב נמשך פחות מ-3.5
+  שניות?}};
+\node[proc, anchor=west, text width=46mm] (pp) at ($(piv.center)+(42mm,0)$) {\he{סיבוב במקום:
+  \enm{\text{steer} = \pm 25} בכיוון שנקבע, מהירות 0}};
+\node[proc, below=of piv] (drv) {\he{סע עם ההיגוי שנקבע}};
 \draw[flow] (st) -- (rd);
 \draw[flow] (rd) -- (slope);
-\draw[flow] (slope) -- (cross);
+\draw[flow] (slope) -- (chk);
+\draw[flow] (chk) -- (cross);
 \draw[flow] (cross) -- node[lab, above] {\he{כן}} (to5);
 \draw[flow] (cross) -- node[lab, right] {\he{לא}} (mouth);
 \draw[flow] (mouth) -- node[lab, above] {\he{כן}} (pm);
@@ -55,10 +59,11 @@
 \draw[flow] (pp.south) |- (drv.east);
 \coordinate (L) at ($(rd.west)+(-25mm,0)$);
 \draw[flow] (drv.south) -- ++(0,-5mm) -| (L) -- (rd.west);
-\figcaption{7}{Stage 4, wadi: rules switched by tilt (\texttt{src/WadiStage.cpp}).
-  Crossed: at least 12.5 s after the first slope, tilt $< 5^\circ$ for 2 s and
-  $< 3.5^\circ$ at that moment; or 25 s, waiting up to 5 s more for the same
-  flat check. $b + 0.8$: with the light straight ahead the bearing reads about
-  $-0.8$. Front $\le 20$: stop and wait (Fig.~3).}
+\node[align=right, text width=110mm, below=4mm] at (current bounding box.south)
+  {\textbf{\he{הערות:}}\\
+  \he{שיפוע = הגדול מבין העלרוד והגלגול}\\
+  \he{\enm{b + 0.8}: עם מקור האור ישר לפנים, הרובוט יקבל \enm{b = -0.8}}\\
+  \he{חיישן קדמי~\hle{20}: עצור והמתן}};
+\figcaption{7}{Stage 4, wadi: rules switched by tilt (\texttt{src/WadiStage.cpp}).}
 \end{tikzpicture}
 \end{document}
