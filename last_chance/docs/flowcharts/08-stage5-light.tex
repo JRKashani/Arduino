@@ -5,31 +5,34 @@
 
 \begin{document}
 \begin{tikzpicture}[node distance=6mm]
-\node[term] (st) {Stage 5 starts};
-\node[proc, below=of st] (r) {Pivot right 1.8 s (speed 0, steer 20)};
-\node[proc, below=of r] (scan) {Scan: pivot left 4.6 s; note the time $t_{pk}$ of
-  the largest $L_{ldr} + R_{ldr}$};
-\node[proc, below=of scan] (back) {Pivot right for $4.6 - t_{pk} + 0.15$ s; go on
-  (at most 0.5 s more) while the sum is under 92\,\% of the peak};
-\node[proc, below=of back] (aim) {$b_{aim}$ = the light bearing now
-  (counts as straight ahead)};
-\node[io, below=of aim] (rd) {Read front, front-right, LDRs};
-\node[dec, below=of rd] (at) {Front $\le 22$, front-right $\le 6$, or front lost
-  after $\le 30$?};
-\node[done, right=14mm of at] (done) {Stop: at the light};
-\node[dec, below=of at] (time) {25 s of driving?};
-\node[stop, right=14mm of time] (tout) {Stop (time out)};
-\node[dec, below=of time] (side) {Front-right $\le 25$ and (front lost or 20
-  closer than the front)?};
-\node[proc, anchor=west, text width=44mm] (ps) at ($(side.center)+(42mm,0)$) {Something on the right:
-  steer $= +10$ (left, past it)};
-\node[dec, below=of side] (lu) {Light usable? (both LDRs together $\ge 40$
-  above room light)};
+\node[term] (st) {\he{התחלת שלב 5 - התקדמות לעבר מקור אור}};
+\node[proc, below=of st] (r) {\he{סיבוב ימינה לפתיחת גבולות סריקה}};
+\node[proc, below=of r] (scan) {\he{סריקה: סיבוב שמאלה במהירות ידועה ושמירת הזמן
+  \enm{t_{pk}} שבו \enm{L_{ldr} + R_{ldr}} הגבוה ביותר}};
+\node[proc, below=of scan, text width=72mm] (back) {\he{חזרה ימינה אל השיא:
+  \enm{4.6 - t_{pk} + 0.15} שניות}\\
+  \he{(4.6 = משך הסריקה,}\\
+  \he{0.15 = פיצוי על איחור החיישנים)}\\
+  \he{המשך עד 0.5 שניות נוספות,}\\
+  \he{כל עוד הסכום נמוך מ-\enm{92\%} מהשיא}};
+\node[proc, below=of back] (aim) {\he{\enm{b_{aim}} = כיוון האור כעת (נחשב כישר קדימה)}};
+\node[io, below=of aim] (rd) {\he{קרא קדמי, ימין-קדמי וחיישני אור}};
+\node[dec, below=of rd] (at) {\he{קדמי~\hle{22}, ימין-קדמי~\hle{6}, או שאין קלט חדש בקדמי
+  אחרי שמדד~\hle{30}?}};
+\node[done, right=14mm of at] (done) {\he{עצור מול האור}};
+\node[dec, below=of at] (time) {\he{25 שניות של התקדמות?}};
+\node[stop, right=14mm of time] (tout) {\he{עצור (נגמר הזמן)}};
+\node[dec, below=of time] (side) {\he{ימין-קדמי~\hle{25}, והקדמי ללא קלט חדש או רחוק ממנו
+  ב-20 לפחות?}};
+\node[proc, anchor=west, text width=44mm] (ps) at ($(side.center)+(42mm,0)$) {\he{תמרון
+  התחמקות ממכשול מימין: \enm{\text{steer} = +10} (שמאלה, לעקוף אותו)}};
+\node[dec, below=of side] (lu) {\he{האור נקלט? (שני חיישני האור יחד לפחות 40 מעל תאורת
+  החדר)}};
 \node[proc, anchor=west, text width=44mm] (pl) at ($(lu.center)+(42mm,0)$) {$\epsilon = b - b_{aim}$\\
-  steer $= -2 + \text{limit}(k\,\epsilon, \pm 25)$\\ $k = 55$
-  ($\times 1.4$ if $\epsilon < 0$, light to the right)};
-\node[proc, below=of lu] (pdk) {steer $= -2$ (trim only)};
-\node[proc, below=of pdk] (drv) {Drive: PWM 45, wheel bias $-10$};
+  $\text{steer} = -2 + \text{limit}(k\,\epsilon, \pm 25)$\\
+  \he{\enm{k = 55} (\enm{\times 1.4} אם \enm{\epsilon < 0}, האור מימין)}};
+\node[proc, below=of lu] (pdk) {\he{\enm{\text{steer} = -2} (קיזוז קבוע בלבד)}};
+\node[proc, below=of pdk] (drv) {\he{סע קדימה}};
 \draw[flow] (st) -- (r);
 \draw[flow] (r) -- (scan);
 \draw[flow] (scan) -- (back);
@@ -52,7 +55,6 @@
 \draw[flow] (drv.south) -- ++(0,-5mm) -| (L) -- (rd.west);
 \figcaption{8}{Stage 5, light: open-loop scan, then P control on the light bearing
   (\texttt{src/LightSweep.cpp}, \texttt{src/LightStage.cpp},
-  \texttt{src/LightRef.cpp}). No front stop here: the stage's own stop
-  replaces it.}
+  \texttt{src/LightRef.cpp}).}
 \end{tikzpicture}
 \end{document}
