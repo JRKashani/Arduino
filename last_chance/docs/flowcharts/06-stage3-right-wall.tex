@@ -5,34 +5,41 @@
 
 \begin{document}
 \begin{tikzpicture}[node distance=6mm]
-\node[term] (st) {Stage 3 starts (room-light reference reset)};
-\node[io, below=of st] (rd) {Read $R$, front, front-right, tilt};
-\node[dec, below=of rd] (tilt) {Tilt $\ge 6^\circ$ for 0.3 s?};
-\node[exit, right=14mm of tilt] (to4a) {To Stage 4 (on a slope)};
-\node[proc, below=of tilt, text width=70mm] (corner) {Corner steer: 0 to 25 as
-  the front falls from 45 to 28; before arming also front-right 14 to 6 (with
-  front $\le 45$). Held 0.8 s through front echo dropouts};
-\node[proc, below=of corner, text width=70mm] (arm) {Armed? front $\le 35$ seen,
-  $\ge 4$ s in the stage and 1.5 s with no corner steer; or 13 s};
-\node[proc, below=of arm, text width=70mm] (wend) {Wall end? $R$ raw $\ge 50$
-  three times (1.2 s while turning left), or no valid $R$ for 0.8 s};
-\node[dec, below=of wend] (endq) {Armed and wall end?};
-\node[exit, right=14mm of endq] (to4b) {To Stage 4 (wadi mouth)};
-\node[dec, below=of endq] (time) {25 s in the stage?};
-\node[dec, below=of time] (gap) {$R$ lost $< 0.8$ s and no corner steer?};
-\node[proc, right=14mm of gap, text width=34mm] (keep) {Keep the last command};
-\node[proc, below=of gap, text width=70mm] (pid) {PID on $e = R - 12$ (capped;
-  a lost wall counts as $+100$ mm):\\ $K_p = 0.10$ per mm,
-  $K_i = 0.07$ per mm$\cdot$s (only within $\pm 40$ mm, limit $\pm 6$),
-  $K_d = 0.15$ per mm/s (filtered)};
-\node[proc, below=of pid, text width=70mm] (lim) {No steer toward the wall for
-  1.5 s after a recovery, or while the front is lost and front-right
-  $\le 20$. Armed and the wall falling away: at most 6 toward it};
-\node[proc, below=of lim, text width=70mm] (ovr) {Override (max-selector):
-  away $= \max$(corner steer, front-right guard 0 to 15 as it falls from 13 to 7)\\
-  steer $= \max(\text{PID}, \text{away})$, limit $\pm 25$};
-\node[proc, below=of ovr, text width=70mm] (drv) {Slew limit 150 per s; speed 50
-  down to 30 at full steer; drive};
+\tikzset{wide/.style={proc, text width=78mm}, main/.style={wide, fill=blue!20, line width=1pt}}
+\node[term] (st) {\he{התחלת שלב 3 - מעקב אחרי קיר (מדידת תאורת החדר מתחילה מחדש)}};
+\node[io, below=of st] (rd) {\he{קרא נתוני \enm{R}, קדמי, ימין-קדמי ושיפוע}};
+\node[dec, below=of rd] (tilt) {\he{שיפוע של 6 מעלות ומעלה למשך 0.3 שניות?}};
+\node[exit, right=14mm of tilt] (to4a) {\he{עבור לשלב 4 - ואדי (על שיפוע)}};
+\node[wide, below=of tilt] (corner) {\textbf{\he{חישוב ההיגוי בפנייה}}\\
+  \he{שמאלה: מ-0 כשהקדמי 45 ועד 25 כשהקדמי 28}\\
+  \he{ללא קלט חדש: שמור את ההיגוי האחרון עד 0.8 שניות}};
+\node[wide, below=of corner] (arm) {\textbf{\he{בדוק אם הפינה מאחור}}\\
+  \he{הקדמי ירד ל-35 ומטה (הגענו לפינה)}\\
+  \he{ואחר כך 1.5 שניות שלא במהלך פנייה (עברנו אותה)}\\
+  \he{לא לפני 4 שניות בשלב, ובכל מקרה אחרי 13}};
+\node[wide, below=of arm] (wend) {\textbf{\he{בדוק אם הקיר הימני נגמר}}\\
+  \he{\enm{R \ge 50} שלוש פעמים ברצף, או 0.8 שניות ללא קלט חדש}};
+\node[dec, below=of wend] (endq) {\he{הפינה מאחור, ו-\enm{R} רחוק או ללא קלט?}};
+\node[exit, right=14mm of endq] (to4b) {\he{עבור לשלב 4 - ואדי (בפתח)}};
+\node[dec, below=of endq] (time) {\he{25 שניות בשלב?}};
+\node[dec, below=of time] (gap) {\he{אין קלט חדש ב-\enm{R} פחות מ-0.8 שניות, ולא במהלך פנייה?}};
+\node[proc, right=14mm of gap, text width=34mm] (keep) {\he{המשך עם הפקודה האחרונה}};
+\node[main, below=of gap] (pid) {\textbf{\he{בקר \en{PID}: שמירה על 12 ס"מ מהקיר הימני}}\\
+  \he{\enm{e = R - 12}, מחושב במ"מ ומוגבל (קיר שנעלם נחשב כ-\enm{+100})}\\[1mm]
+  $\text{PID} = -\left(K_p\,e + K_i \int e\,dt + K_d\,\dot e\right)$\\[1mm]
+  $K_p = 0.10, \quad K_i = 0.07, \quad K_d = 0.15$\\
+  \he{\enm{K_i} פועל רק בטווח \enm{\pm 40} מ"מ ומוגבל ל-\enm{\pm 6}; \enm{\dot e} מסונן}};
+\node[wide, below=of pid] (lim) {\textbf{\he{הגבלות על ההיגוי}}\\
+  \he{אין היגוי לעבר הקיר 1.5 שניות אחרי תמרון מתקן,}\\
+  \he{או כשאין קלט חדש בקדמי וימין-קדמי~\hle{20}}\\
+  \he{כשהפינה מאחור והקיר מתרחק: לכל היותר 6 לעברו}};
+\node[wide, below=of lim] (ovr) {\textbf{\he{תמרון התחמקות או \en{PID}?}}\\
+  \he{תמרון התחמקות = ההיגוי שמאלה שנדרש כדי לא להיתקע: הגדול מבין ההיגוי בפנייה
+  והגנת ימין-קדמי}\\[1mm]
+  \he{אין סכנה: היגוי לפי ה-\en{PID}}\\
+  \he{יש סכנה: ההיגוי השמאלי מבין השניים}\\
+  \he{בכל מקרה, לא יותר מ-25 לכל צד}};
+\node[wide, below=of ovr] (drv) {\he{סע}};
 \draw[flow] (st) -- (rd);
 \draw[flow] (rd) -- (tilt);
 \draw[flow] (tilt) -- node[lab, above] {\he{כן}} (to4a);
