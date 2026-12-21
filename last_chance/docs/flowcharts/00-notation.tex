@@ -4,20 +4,13 @@
 \input{style}
 
 \begin{document}
-\section*{Notation}
+\begin{otherlanguage}{hebrew}
+\section*{הערות והבהרות:}
 \begin{itemize}
-  \item Motor command = (speed PWM, steer). Positive steer turns left. Wheel bias
-        scales the right wheel against the left to cancel the motor mismatch.
-  \item $L$, $R$: left and right laser distances. Front and front-right
-        (45$^\circ$) are ultrasonic. All distances in cm, measured from the
-        robot center (front-right: from the sensor).
-  \item Tilt $=\max(|\text{roll}|, |\text{pitch}|)$ from the accelerometer.
-        Roll $>0$: right side high (right bank). Pitch $<0$: nose up.
-  \item Light bearing
-        $b = \ln\dfrac{L_{ldr} - L_{min} + 10}{R_{ldr} - R_{min} + 10}$,
-        low-pass filtered; $L_{min}$, $R_{min}$ are the room light (each LDR's
-        darkest reading since Stage 3). $b>0$: light to the left.
-  \item Shapes: rounded = start/end, parallelogram = input,
-        rectangle = action, diamond = decision.
+  \item פקודת מנוע מקבלת שני ערכים: הראשון הוא עוצמת המנוע וכיוון הנסיעה (\en{speed}) - חיובי=קדימה, השני הוא פנייה (\en{steer}) - חיובי=שמאלה. הפער בין המנועים מתוקן בנפרד (\en{bias} חיובי עם מהירות חיובית = יותר כח לימין ופחות לשמאל).
+  \item \en{$L$, $R$}: המרחק הנמדד מהלייזרים האנכיים - שמאל וימין. חיישני המרחק הקדמיים אולטרא-סוניים. כל המרחקים בס"מ.
+  \item נתוני \en{IMU}: גלגול חיובי = צד ימין גבוה, עלרוד חיובי = אף למטה, זווית ההטייה היא הגבוה מבין הערכים המוחלטים של הגלגול והעלרוד: \en{$\text{tilt} = \max(|\text{roll}|, |\text{pitch}|)$}
+  \item כיוון האור \en{$b = \ln\dfrac{L_{ldr} - L_{min} + 10}{R_{ldr} - R_{min} + 10}$}, ערכי המינימום הם הקריאה הנמוכה ביותר מאז שלב 3, \en{$b$} חיובי = האור לצד שמאל.
 \end{itemize}
+\end{otherlanguage}
 \end{document}

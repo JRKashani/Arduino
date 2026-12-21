@@ -2,11 +2,13 @@
 % Every chart file loads it with \input{style}. Compile the chart files, not this one.
 % Hebrew: \he{...} for a phrase (also inside TikZ nodes);
 %         \begin{otherlanguage}{hebrew} ... \end{otherlanguage} for paragraphs or lists.
+% English of two words or more inside Hebrew: \en{...}, or its word order comes out reversed.
 \usepackage[english, bidi=default]{babel}
 \babelprovide[import]{hebrew}
 \babelfont[hebrew]{rm}[Extension=.ttf, UprightFont=*, BoldFont=*-Bold,
   ItalicFont=*-Oblique, BoldItalicFont=*-BoldOblique]{DejaVuSans}
 \newcommand{\he}[1]{\foreignlanguage{hebrew}{#1}}
+\newcommand{\en}[1]{\foreignlanguage{english}{#1}}
 \usepackage{amsmath}
 \usepackage{tikz}
 \usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc}
