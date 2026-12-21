@@ -5,29 +5,33 @@
 
 \begin{document}
 \begin{tikzpicture}
-\node[term] (on) {Start: reset button (Fig.~1)};
-\node[stage, below=8mm of on] (s1) {\textbf{Stage 1: open area}\\ open loop};
-\node[stage, below=18mm of s1] (s2) {\textbf{Stage 2: funnel}\\ PD centring on $L-R$};
-\node[stage, below=18mm of s2] (s3) {\textbf{Stage 3: right wall}\\ PID wall following + avoidance override};
-\node[stage, below=18mm of s3] (s4) {\textbf{Stage 4: wadi}\\ rules switched by tilt, pivot on climbs};
-\node[stage, below=18mm of s4] (s5) {\textbf{Stage 5: light}\\ scan, then P control on the light bearing};
-\node[done, below=18mm of s5] (end) {Stop at the light};
-\node[stop, left=24mm of s3] (fail) {Stop (run failed)};
-\tikzset{tr/.style={right, xshift=2mm, text width=72mm, align=left}}
+\node[term] (on) {\he{אתחול או התנעה}};
+\node[stage, below=8mm of on] (s1) {\textbf{\he{שלב 1: שטח פתוח}}\\ \he{חוג פתוח}};
+\node[stage, below=18mm of s1] (s2) {\textbf{\he{שלב 2: המשפך}}\\ \he{\en{PD} הממוקד ב-\enm{L-R}}};
+\node[stage, below=18mm of s2] (s3) {\textbf{\he{שלב 3: מעקב אחרי קיר}}\\ \he{\en{PID} מעקב}};
+\node[stage, below=18mm of s3] (s4) {\textbf{\he{שלב 4: ואדי}}\\ \he{נהיגה לפי השיפוע ולכיוון
+  האור, סיבוב במקום כשמתחיל טיפוס}};
+\node[stage, below=24mm of s4] (s5) {\textbf{\he{שלב 5: התקדמות לעבר מקור אור}}\\ \he{סריקה ואז
+  בקרה פרופורציונאלית בהתאם לכיוון האור}};
+\node[done, below=18mm of s5] (end) {\he{עצור מול האור}};
+\node[stop, right=46mm of s3] (fail) {\he{עצור (כישלון)}};
+\tikzset{tr/.style={left, xshift=-2mm, text width=72mm, align=right},
+  fl/.style={lab, above, align=center, text width=42mm}}
 \draw[flow] (on) -- (s1);
-\draw[flow] (s1) -- node[tr] {both side walls with $L+R \le 85$, or front-right
-  $\le 18$, or front $\le 30$} (s2);
-\draw[flow] (s2) -- node[tr] {left wall gone for 0.2 s after the funnel narrowed,
-  or the corner wall ahead (front $\le 40$, $L+R \le 50$), or 9 s of driving} (s3);
-\draw[flow] (s3) -- node[tr] {wall end once the inner corner is behind, or tilt
-  $\ge 6^\circ$ for 0.3 s, or 25 s} (s4);
-\draw[flow] (s4) -- node[tr] {at least 12.5 s after the first slope, flat
-  (tilt $< 5^\circ$ for 2 s and $< 3.5^\circ$ now); or 25 s, then flat} (s5);
-\draw[flow] (s5) -- node[tr] {front $\le 22$ (12 from the nose), front-right
-  $\le 6$, front lost after $\le 30$, or 25 s} (end);
-\draw[flow] (s1.west) -| node[lab, above, pos=0.3] {15 s, no funnel} (fail.north);
-\draw[flow] (s2.west) -| node[lab, above, pos=0.3] {3 recoveries used} ($(fail.north)+(6mm,0)$);
-\draw[flow] (s3.west) -- node[lab, above] {3 recoveries used} (fail.east);
+\draw[flow] (s1) -- node[tr] {\he{קירות משני הצדדים המקיימים \enm{L+R \le 85}, או
+  ימין-קדמי~\hle{18}, או קדמי~\hle{30}}} (s2);
+\draw[flow] (s2) -- node[tr] {\he{קיר שמאלי הנעלם ליותר מ-0.2 שנ' אחרי הצרות המשפך, או
+  קיר קדמי מתקרב (קדמי~\hle{40}, \enm{L+R \le 50}), או 9 שנ' של התקדמות}} (s3);
+\draw[flow] (s3) -- node[tr] {\he{שיפוע של מעל 6 מעלות למשך 0.3 שניות או 25 שניות
+  התקדמות, או, מרגע שהפינה השנייה נעברה: העלמות הקיר הימני}} (s4);
+\draw[flow] (s4) -- node[tr] {\he{לפחות 12.5 שניות מהשיפוע הנמדד הראשון, על קרקע ישרה
+  (שיפוע קטן מ-5 מעלות למשך 2 שניות, וקטן מ-3.5 מעלות ברגע המעבר), או 25 שניות
+  מהשיפוע הראשון והמתנה של עד 5 שניות לקרקע ישרה}} (s5);
+\draw[flow] (s5) -- node[tr] {\he{חיישן קדמי~\hle{22} (12 מהחרטום), קדמי ימני~\hle{6}, או
+  שהחיישן הקדמי איבד קליטה אחרי שמדד~\hle{30}, או 25 שניות של התקדמות}} (end);
+\draw[flow] (s1.east) -| node[fl, pos=0.25] {\he{15 שניות, אין משפך}} ($(fail.north)+(6mm,0)$);
+\draw[flow] (s2.east) -| node[fl, pos=0.25] {\he{3 נסיונות התאוששות מ"כמעט" תאונה}} ($(fail.north)+(-6mm,0)$);
+\draw[flow] (s3.east) -- node[fl] {\he{3 נסיונות התאוששות מ"כמעט" תאונה}} (fail.west);
 \figcaption{2}{Stage sequence: the top-level state machine
   (\texttt{src/StageManager.cpp}). Each stage reports its exit event.}
 \end{tikzpicture}
