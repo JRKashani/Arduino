@@ -51,8 +51,9 @@
 \draw[flow] (pd) -- (drv);
 \coordinate (L) at ($(rd.west)+(-25mm,0)$);
 \draw[flow] (drv.south) -- ++(0,-5mm) -| (L) -- (rd.west);
-\figcaption{5}{Stage 2, funnel: PD centring on $L - R$ (\texttt{src/EntryStages.cpp},
-  \texttt{funnelSteer}; rate in \texttt{src/FunnelHeading.cpp}). Blocked
-  front, front-right or left side: reverse recovery (Fig.~3).}
+\node[align=right, text width=110mm, below=4mm] at (current bounding box.south)
+  {\textbf{\he{הערה:}}\\
+  \he{אם הדרך נחסמת: תמרון מתקן (איור 3)}};
+\figcaption{5}{Stage 2, funnel}
 \end{tikzpicture}
 \end{document}

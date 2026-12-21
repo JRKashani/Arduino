@@ -31,8 +31,8 @@
   הנמוך). לפני הגדה הראשונה: לפחות \enm{+10} (שמאלה)}};
 \node[proc, below=of head, text width=60mm] (pb) {\he{נסיעה על הגדה, מוגבל ל-\enm{\pm 15}:}\\
   $\text{steer} = \text{sign(roll)} \cdot (11 - 1.5 \cdot \text{pitch})$\\
-  \he{(אף למעלה: היגוי חד יותר במורד; אף למטה: היגוי חזרה, ליציאה ישרה)}};
-\node[dec, below=9mm of pb] (piv) {\he{אף למעלה (8 מעלות ומעלה), והסיבוב נמשך פחות מ-3.5
+  \he{(חרטום למעלה: היגוי חד יותר במורד; חרטום למטה: היגוי חזרה, ליציאה ישרה)}};
+\node[dec, below=9mm of pb] (piv) {\he{חרטום למעלה (8 מעלות ומעלה), והסיבוב נמשך פחות מ-3.5
   שניות?}};
 \node[proc, anchor=west, text width=46mm] (pp) at ($(piv.center)+(42mm,0)$) {\he{סיבוב במקום:
   \enm{\text{steer} = \pm 25} בכיוון שנקבע, מהירות 0}};
@@ -63,6 +63,6 @@
   {\textbf{\he{הערות:}}\\
   \he{\enm{b + 0.8}: עם מקור האור ישר לפנים, הרובוט יקבל \enm{b = -0.8}}\\
   \he{חיישן קדמי~\hle{20}: עצור והמתן}};
-\figcaption{7}{Stage 4, wadi: rules switched by tilt (\texttt{src/WadiStage.cpp}).}
+\figcaption{7}{Stage 4, wadi}
 \end{tikzpicture}
 \end{document}

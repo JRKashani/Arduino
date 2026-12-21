@@ -52,8 +52,6 @@
 \draw[line] (begin.east) -- (begin.east -| bus);
 \draw[line] (next.east) -- (next.east -| bus);
 \draw[flow] (low -| bus) |- (st.east);
-\figcaption{3}{Stage manager and safety layer, run every loop
-  (\texttt{src/StageManager.cpp}, \texttt{lib/Recovery}). Stages 1 and 5 have
-  no front stop: their own exits use the front sensor.}
+\figcaption{3}{Stage manager and safety layer}
 \end{tikzpicture}
 \end{document}

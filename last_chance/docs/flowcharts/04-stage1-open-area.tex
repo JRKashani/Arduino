@@ -23,8 +23,9 @@
 \draw[flow] (time) -- node[lab, right] {\he{לא}} (drv);
 \coordinate (L) at ($(rd.west)+(-25mm,0)$);
 \draw[flow] (drv.south) -- ++(0,-5mm) -| (L) -- (rd.west);
-\figcaption{4}{Stage 1, open area: open-loop drive
-  (\texttt{src/EntryStages.cpp}, \texttt{runApproach}). The robot is aimed at
-  the funnel by hand.}
+\node[align=right, text width=110mm, below=4mm] at (current bounding box.south)
+  {\textbf{\he{הערה:}}\\
+  \he{הרובוט מכוון ידנית אל המשפך לפני ההתחלה}};
+\figcaption{4}{Stage 1, open area}
 \end{tikzpicture}
 \end{document}

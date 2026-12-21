@@ -59,8 +59,9 @@
 \coordinate (L) at ($(rd.west)+(-30mm,0)$);
 \draw[flow] (drv.south) -- ++(0,-5mm) -| (L) -- (rd.west);
 \draw[flow] (keep.south) |- ($(drv.south)+(0,-5mm)$);
-\figcaption{6}{Stage 3, right wall: PID wall following with an avoidance override
-  (\texttt{src/WallStage.cpp}, \texttt{followWall}). Front blocked: reverse
-  recovery (Fig.~3).}
+\node[align=right, text width=110mm, below=4mm] at (current bounding box.south)
+  {\textbf{\he{הערה:}}\\
+  \he{אם הדרך נחסמת: תמרון מתקן (איור 3)}};
+\figcaption{6}{Stage 3, right wall}
 \end{tikzpicture}
 \end{document}
