@@ -30,8 +30,8 @@
 \draw[flow] (s5) -- node[tr] {\he{חיישן קדמי~\hle{22} (12 מהחרטום), קדמי ימני~\hle{6}, או
   שהחיישן הקדמי איבד קליטה אחרי שמדד~\hle{30}, או 25 שניות של התקדמות}} (end);
 \draw[flow] (s1.east) -| node[fl, pos=0.25] {\he{15 שניות, אין משפך}} ($(fail.north)+(6mm,0)$);
-\draw[flow] (s2.east) -| node[fl, pos=0.25] {\he{3 נסיונות התאוששות מ"כמעט" תאונה}} ($(fail.north)+(-6mm,0)$);
-\draw[flow] (s3.east) -- node[fl] {\he{3 נסיונות התאוששות מ"כמעט" תאונה}} (fail.west);
+\draw[flow] (s2.east) -| node[fl, pos=0.25] {\he{3 תמרונים מתקנים אחרי "כמעט" תאונה}} ($(fail.north)+(-6mm,0)$);
+\draw[flow] (s3.east) -- node[fl] {\he{3 תמרונים מתקנים אחרי "כמעט" תאונה}} (fail.west);
 \figcaption{2}{Stage sequence: the top-level state machine
   (\texttt{src/StageManager.cpp}). Each stage reports its exit event.}
 \end{tikzpicture}

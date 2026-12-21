@@ -42,7 +42,8 @@
 
 % \enm{...}: a formula inside Hebrew, kept on one line.
 \newcommand{\enm}[1]{\mbox{\en{$#1$}}}
-% Limits after a Hebrew word, e.g. "front <= 30": \hle{30} and \hlt{30}. Read from
+% Limits after a Hebrew word, e.g. "front <= 30": \hle{30}, \hlt{30}, and \hge{30} for ">=". Read from
 % right to left the sign must point the other way, so they typeset "30 >=" and "30 >".
 \newcommand{\hle}[1]{\enm{#1 \ge{}}}
 \newcommand{\hlt}[1]{\enm{#1 >{}}}
+\newcommand{\hge}[1]{\enm{#1 \le{}}}

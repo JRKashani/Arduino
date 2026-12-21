@@ -5,32 +5,30 @@
 
 \begin{document}
 \begin{tikzpicture}[node distance=6mm]
-\node[term] (st) {Each loop, while a stage runs};
-\node[proc, below=of st] (ref) {Update the room-light reference (each LDR's
-  minimum since Stage 3)};
-\node[dec, below=of ref] (rec) {Recovery running?};
-\node[proc, right=12mm of rec, text width=50mm] (recstep) {Next recovery step:
-  back up (PWM 45, 1.2 s), pivot on the spot (steer 20, 0.9 s, about
-  $30^\circ$), then resume the stage};
-\node[dec, below=of rec] (hold) {Stage 4 and front $\le 20$?\\ (held until $\ge 30$)};
-\node[proc, right=12mm of hold, text width=50mm] (wait) {Stop and wait for the
-  path to clear};
-\node[dec, below=of hold] (blk) {Stage 2 or 3 blocked?\\ St.\,2: front $\le 25$,
-  front-right $\le 10$ or $L \le 12$; St.\,3: front $\le 20$};
-\node[dec, right=10mm of blk, text width=22mm] (conf) {Blocked for 0.2 s?};
-\node[proc, right=8mm of conf, text width=22mm] (stopm) {Stop the motors};
-\node[dec, below=of conf, text width=22mm] (tries) {A try left?\\ (3 max)};
-\node[stop, right=8mm of tries] (stoprun) {Stop the run};
-\node[proc, below=of tries, text width=50mm] (begin) {Start a recovery.
-  Direction: left wall close $\to$ right; front-right close or Stage 3 $\to$
-  left; else away from the side it was closing on; else toward more room};
-\node[proc, below=of blk] (runst) {Run the current stage's controller
-  (Figs.~4--8)};
-\node[dec, anchor=north] (fin) at ($(runst.south |- begin.south)+(0,-8mm)$) {Stage finished?};
-\node[proc, right=12mm of fin, text width=50mm] (next) {Start the next stage
-  (recovery tries reset), or stop after Stage 5 or on a failure};
-\node[term, below=of fin] (end) {End of this loop};
+\node[term] (st) {\he{מרגע תחילת התנועה, פועל ברקע}};
+\node[proc, below=of st] (ref) {\he{עדכון תאורת החדר (הערך הנמוך ביותר מאז שלב 3)}};
+\node[dec, below=of ref] (rec) {\he{באמצע תמרון מתקן?}};
+\node[proc, right=12mm of rec, text width=50mm] (recstep) {\he{המשך התמרון: סוג לאחור
+  (מהירות 45, 1.2 שניות), צודד 30 מעלות, חזור לשלב}};
+\node[dec, below=of rec] (hold) {\he{שלב 4 והקדמי~\hle{20}?}};
+\node[proc, right=12mm of hold, text width=50mm] (wait) {\he{עצור עד שהקדמי~\hge{30}}};
+\node[dec, below=of hold] (blk) {\he{שלב 2 או 3, ונחסמה הדרך? (בשלב 2, קדמי~\hle{25} או
+  ימין-קדמי~\hle{10} או \enm{L \le 12}; בשלב 3, קדמי~\hle{20})}};
+\node[dec, right=10mm of blk, text width=22mm] (conf) {\he{נחסמה ליותר מ-0.2 שניות}};
+\node[proc, right=8mm of conf, text width=22mm] (stopm) {\he{עצור מנועים}};
+\node[dec, below=of conf, text width=22mm] (tries) {\he{נשאר ניסיון? (עד 3)}};
+\node[stop, right=8mm of tries] (stoprun) {\he{חדל}};
+\node[proc, below=of tries, text width=50mm] (begin) {\he{התחל תמרון מתקן - אם קיר שמאל קרוב:
+  ימינה; אם ימין קדמי או שלב 3 - שמאלה; בכל מקרה אחר, לכיוון ההפוך מהמכשול.}};
+\node[proc, below=of blk] (runst) {\he{הרץ את בקרת השלב הנוכחי (איורים 4-8)}};
+\node[dec, anchor=north] (fin) at ($(runst.south |- begin.south)+(0,-8mm)$) {\he{סיום שלב?}};
+\node[dec, text width=22mm] (last) at (conf |- fin) {\he{האם זה שלב 5?}};
+\node[done, right=8mm of last] (maze) {\he{סיום מבוך}};
+\node[proc, below=of last, text width=50mm] (next) {\he{אפס את מספר התמרונים והתחל
+  את השלב הבא, או עצור כליל בכישלון}};
+% The right-hand line returns every branch to the start: the next loop.
 \coordinate (bus) at ($(stopm.east)+(6mm,0)$);
+\coordinate (low) at ($(fin.south |- next.south)+(0,-5mm)$);
 \draw[flow] (st) -- (ref);
 \draw[flow] (ref) -- (rec);
 \draw[flow] (rec) -- node[lab, above] {\he{כן}} (recstep);
@@ -44,15 +42,16 @@
 \draw[flow] (tries) -- node[lab, above] {\he{לא}} (stoprun);
 \draw[flow] (tries) -- node[lab, right] {\he{כן}} (begin);
 \draw[flow] (runst) -- (fin);
-\draw[flow] (fin) -- node[lab, above] {\he{כן}} (next);
-\draw[flow] (fin) -- node[lab, right] {\he{לא}} (end);
+\draw[flow] (fin) -- node[lab, above] {\he{כן}} (last);
+\draw[flow] (last) -- node[lab, above] {\he{כן}} (maze);
+\draw[flow] (last) -- node[lab, right] {\he{לא}} (next);
+\draw[line] (fin.south) -- node[lab, right, pos=0.2] {\he{לא}} (low) -- (low -| bus);
 \draw[line] (recstep.east) -- (recstep.east -| bus);
 \draw[line] (wait.east) -- (wait.east -| bus);
 \draw[line] (stopm.east) -- (stopm.east -| bus);
 \draw[line] (begin.east) -- (begin.east -| bus);
 \draw[line] (next.east) -- (next.east -| bus);
-\draw[line] (recstep.east -| bus) -- (end.east -| bus);
-\draw[flow] (end.east -| bus) -- (end.east);
+\draw[flow] (low -| bus) |- (st.east);
 \figcaption{3}{Stage manager and safety layer, run every loop
   (\texttt{src/StageManager.cpp}, \texttt{lib/Recovery}). Stages 1 and 5 have
   no front stop: their own exits use the front sensor.}
