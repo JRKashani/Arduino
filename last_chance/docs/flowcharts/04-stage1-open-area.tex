@@ -5,15 +5,14 @@
 
 \begin{document}
 \begin{tikzpicture}[node distance=6mm]
-\node[term] (st) {Stage 1 starts};
-\node[io, below=of st] (rd) {Read $L$, $R$, front, front-right};
-\node[dec, below=of rd] (walls) {Both side walls and $L+R \le 85$?};
-\node[exit, right=14mm of walls] (to2) {To Stage 2};
-\node[dec, below=of walls] (near) {Front-right $\le 18$ or front $\le 30$?};
-\node[dec, below=of near] (time) {15 s passed?};
-\node[stop, right=14mm of time] (stop) {Stop (no funnel)};
-\node[proc, below=of time] (drv) {Drive open loop: PWM 60, steer trim $+2$,
-  wheel bias $-8$ (feed-forward against the drift to the right)};
+\node[term] (st) {\he{התחלת שלב 1 - השטח הפתוח}};
+\node[io, below=of st] (rd) {\he{קרא נתוני מרחק \enm{L}, \enm{R}, קדמי, ימין-קדמי}};
+\node[dec, below=of rd] (walls) {\he{קירות משני הצדדים וגם \enm{L+R \le 85}?}};
+\node[exit, right=14mm of walls] (to2) {\he{עבור לשלב 2 - המשפך}};
+\node[dec, below=of walls] (near) {\he{ימין קדמי~\hle{18} או קדמי~\hle{30}?}};
+\node[dec, below=of near] (time) {\he{15 שניות חלפו?}};
+\node[stop, right=14mm of time] (stop) {\he{עצור (לא נמצא המשפך של שלב 2)}};
+\node[proc, below=of time] (drv) {\he{נהיגה קדימה בחוג-פתוח}};
 \draw[flow] (st) -- (rd);
 \draw[flow] (rd) -- (walls);
 \draw[flow] (walls) -- node[lab, above] {\he{כן}} (to2);
