@@ -1,0 +1,31 @@
+% Flowchart 1: start. Numbers match src/CourseScript.h and src/DEFINE.h.
+% Compile with XeLaTeX; needs style.tex in the same folder.
+\documentclass[11pt, border=4mm]{standalone}
+\input{style}
+
+\begin{document}
+\begin{tikzpicture}[node distance=6mm]
+\node[term] (st) {\he{אתחול או התנעה}};
+\node[proc, below=of st] (stop) {\he{עצירת מנועים}};
+\node[dec, below=of stop] (settled) {\he{האם הקוד כבר רץ 5 שניות מאז הצריבה? (\en{EEPROM})}};
+\node[proc, right=14mm of settled, text width=46mm] (settle) {\he{5 שניות המתנה ללא
+  תנועה, ואז סימון הקוד כמוכן}};
+\node[dec, below=of settled] (flag) {\he{דגל ספירה לאחור עדיין מורם?}};
+\node[proc, right=14mm of flag, text width=46mm] (cancel) {\he{בטל, הדלק לד ירוק והשאר
+  במנוחה}};
+\node[proc, below=of flag] (init) {\he{הרם דגל ספירה לאחור, אפס \en{IMU} בהנחה שהקרקע
+  מפולסת והרובוט במנוחה.}};
+\node[proc, below=of init] (count) {\he{ספירה לאחור עם לדים מהבהבים}};
+\node[proc, below=of count] (go) {\he{הורד דגל, התחל את שלב 1}};
+\draw[flow] (st) -- (stop);
+\draw[flow] (stop) -- (settled);
+\draw[flow] (settled) -- node[lab, above] {\he{לא}} (settle);
+\draw[flow] (settle.north) |- node[lab, above, pos=0.75] {\he{לחיצה על \en{reset}}} (st.east);
+\draw[flow] (settled) -- node[lab, right] {\he{כן}} (flag);
+\draw[flow] (flag) -- node[lab, above] {\he{כן}} (cancel);
+\draw[flow] (flag) -- node[lab, right] {\he{לא}} (init);
+\draw[flow] (init) -- (count);
+\draw[flow] (count) -- (go);
+\figcaption{1}{Start of a run (\texttt{src/auto\_drive/SelfStart.cpp}).}
+\end{tikzpicture}
+\end{document}

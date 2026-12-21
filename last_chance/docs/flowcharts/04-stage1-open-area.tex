@@ -16,12 +16,12 @@
   wheel bias $-8$ (feed-forward against the drift to the right)};
 \draw[flow] (st) -- (rd);
 \draw[flow] (rd) -- (walls);
-\draw[flow] (walls) -- node[lab, above] {yes} (to2);
-\draw[flow] (walls) -- node[lab, right] {no} (near);
-\draw[flow] (near.east) -| node[lab, above, pos=0.25] {yes} (to2.south);
-\draw[flow] (near) -- node[lab, right] {no} (time);
-\draw[flow] (time) -- node[lab, above] {yes} (stop);
-\draw[flow] (time) -- node[lab, right] {no} (drv);
+\draw[flow] (walls) -- node[lab, above] {\he{כן}} (to2);
+\draw[flow] (walls) -- node[lab, right] {\he{לא}} (near);
+\draw[flow] (near.east) -| node[lab, above, pos=0.25] {\he{כן}} (to2.south);
+\draw[flow] (near) -- node[lab, right] {\he{לא}} (time);
+\draw[flow] (time) -- node[lab, above] {\he{כן}} (stop);
+\draw[flow] (time) -- node[lab, right] {\he{לא}} (drv);
 \coordinate (L) at ($(rd.west)+(-25mm,0)$);
 \draw[flow] (drv.south) -- ++(0,-5mm) -| (L) -- (rd.west);
 \figcaption{4}{Stage 1, open area: open-loop drive
